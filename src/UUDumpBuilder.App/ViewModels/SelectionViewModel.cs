@@ -461,6 +461,10 @@ public partial class SelectionViewModel : ObservableObject
     {
         Options.VirtualEditions = VirtualEditionItems.Where(v => v.IsSelected).Select(v => v.Code).ToList();
         Options.CreateVirtualEditions = Options.VirtualEditions.Count > 0;
+        if (!LcuWinReSupported)
+        {
+            Options.LcuWinRE = false; // ausgeblendet: ein früher gesetztes Häkchen nicht unsichtbar mitschleppen
+        }
         return Options;
     }
 

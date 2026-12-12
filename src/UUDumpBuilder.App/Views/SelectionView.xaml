@@ -243,8 +243,8 @@
                                 <TextBlock Text="Inhalt" FontWeight="SemiBold" Margin="0,0,0,6" />
                                 <CheckBox Content="WinRE weglassen" IsChecked="{Binding Options.SkipWinRE}" />
                                 <CheckBox Content="LCU auch in WinRE" IsChecked="{Binding Options.LcuWinRE}"
-                                          IsEnabled="{Binding LcuWinReSupported}" ToolTip="{Binding LcuWinReToolTip}"
-                                          ToolTipService.ShowOnDisabled="True" />
+                                          Visibility="{Binding LcuWinReSupported, Converter={StaticResource BoolToVisibility}}"
+                                          ToolTip="{Binding LcuWinReToolTip}" />
                                 <CheckBox Content="Edge weglassen" IsChecked="{Binding Options.SkipEdge}" />
                                 <CheckBox Content="Store-Apps weglassen" IsChecked="{Binding Options.SkipApps}" />
                                 <DockPanel Margin="0,4">
