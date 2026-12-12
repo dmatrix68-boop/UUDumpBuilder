@@ -59,6 +59,17 @@ public class ApiParsingTests
     }
 }
 
+public class RateLimitTests
+{
+    [Fact]
+    public void Rate_Limit_wird_an_Status_und_Text_erkannt()
+    {
+        Assert.True(UupDumpClient.IsRateLimit(new UupDumpApiException("get.php: USER_RATE_LIMITED", System.Net.HttpStatusCode.OK)));
+        Assert.True(UupDumpClient.IsRateLimit(new UupDumpApiException("x", System.Net.HttpStatusCode.TooManyRequests)));
+        Assert.False(UupDumpClient.IsRateLimit(new UupDumpApiException("get.php: UNSUPPORTED_LANG", System.Net.HttpStatusCode.BadRequest)));
+    }
+}
+
 public class SupplementalPackageTests
 {
     [Theory]

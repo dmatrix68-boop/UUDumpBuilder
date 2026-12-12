@@ -115,14 +115,64 @@ public sealed class UupDumpClient
         return new UupFileSet(Str(r, "updateName") ?? "", Str(r, "arch") ?? "", Str(r, "build") ?? "", files);
     }
 
+    /// <summary>Mindestabstand zwischen zwei Anfragen (die API sperrt schnelle Folgeaufrufe mit USER_RATE_LIMITED).</summary>
+    public TimeSpan MinInterval { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Wartezeiten für Wiederholungen nach einem Rate-Limit.</summary>
+    public IReadOnlyList<TimeSpan> RetryDelays { get; init; } = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30)];
+
+    /// <summary>Meldet Wartezeiten wegen Rate-Limit (für Log/Status).</summary>
+    public event Action<string>? Waiting;
+
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static DateTimeOffset _lastRequest = DateTimeOffset.MinValue;
+
     private async Task<JsonDocument> GetAsync(string endpoint, Dictionary<string, string?> query, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await GetOnceAsync(endpoint, query, ct);
+            }
+            catch (UupDumpApiException ex) when (IsRateLimit(ex) && attempt < RetryDelays.Count)
+            {
+                var delay = RetryDelays[attempt];
+                Waiting?.Invoke($"{endpoint}: Rate-Limit, neuer Versuch in {delay.TotalSeconds:N0} s ({attempt + 1}/{RetryDelays.Count})");
+                await Task.Delay(delay, ct);
+            }
+        }
+    }
+
+    internal static bool IsRateLimit(UupDumpApiException ex) =>
+        ex.Status == HttpStatusCode.TooManyRequests || ex.Message.Contains("RATE_LIMIT", StringComparison.OrdinalIgnoreCase);
+
+    private async Task<JsonDocument> GetOnceAsync(string endpoint, Dictionary<string, string?> query, CancellationToken ct)
     {
         var qs = string.Join('&', query
             .Where(kv => !string.IsNullOrEmpty(kv.Value))
             .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value!)}"));
         var url = qs.Length > 0 ? $"{endpoint}?{qs}" : endpoint;
 
-        using var resp = await _http.GetAsync(url, ct);
+        HttpResponseMessage resp;
+        await Gate.WaitAsync(ct);
+        try
+        {
+            var wait = _lastRequest + MinInterval - DateTimeOffset.Now;
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait, ct);
+            }
+
+            resp = await _http.GetAsync(url, ct);
+            _lastRequest = DateTimeOffset.Now;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+
+        using var responseScope = resp;
         var body = await resp.Content.ReadAsStringAsync(ct);
         JsonDocument doc;
         try

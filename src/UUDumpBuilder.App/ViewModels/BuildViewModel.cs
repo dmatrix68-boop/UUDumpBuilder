@@ -182,10 +182,10 @@ public partial class BuildViewModel : ObservableObject, ILogSink
         {
             var ok = await pipeline.RunAsync(new BuildContext(workDirectory, this), _cts.Token);
             StatusText = ok ? "Fertig" : _cts.IsCancellationRequested ? "Abgebrochen" : "Fehlgeschlagen";
+            RemainingText = ok ? "fertig" : "–";
             if (ok)
             {
                 OverallPercent = 100;
-                RemainingText = "fertig";
             }
         }
         finally

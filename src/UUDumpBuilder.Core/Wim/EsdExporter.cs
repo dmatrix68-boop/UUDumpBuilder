@@ -60,7 +60,7 @@ public static class EsdExporter
         dest.SetOutputPackCompressionType(CompressionType.LZMS);
 
         var lastPercent = -1;
-        CallbackStatus OnProgress(ProgressMsg msg, object info, object _)
+        CallbackStatus OnProgress(ProgressMsg msg, object? info, object? _)
         {
             if (ct.IsCancellationRequested)
             {

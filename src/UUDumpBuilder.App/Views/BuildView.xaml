@@ -101,14 +101,17 @@
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <TextBlock Grid.Column="0" Style="{StaticResource SectionHeader}" Text="Livelog" VerticalAlignment="Center" Margin="0,0,16,0" />
-                        <ui:TextBox Grid.Column="1" PlaceholderText="Log filtern …" Icon="{ui:SymbolIcon Filter24}"
+                        <ui:TextBox Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" PlaceholderText="Log filtern …" Icon="{ui:SymbolIcon Filter24}"
                                     Text="{Binding LogFilter, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
                             <ui:Button Content="Alle Schritte" Command="{Binding ClearStepFilterCommand}" Margin="0,0,8,0" />
                             <ui:ToggleSwitch Content="Debug" IsChecked="{Binding ShowDebug}" Margin="0,0,8,0" />
                             <ui:ToggleSwitch Content="Mitscrollen" IsChecked="{Binding AutoScroll}" Margin="0,0,8,0" />

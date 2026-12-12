@@ -28,13 +28,16 @@ Details und Planung: [KONZEPT.md](KONZEPT.md)
 |---|---|
 | Auswahl-Assistent (Build, Sprache, Editionen, Zusatz-Editionen, Optionen) | ✅ an die Live-API angebunden |
 | ConvertConfig.ini aus der Auswahl erzeugen | ✅ |
-| Build-Ansicht: Schritte, Gesamtfortschritt, Restzeit, Livelog (Filter, Debug, Mitscrollen, Kopieren, Speichern) | ✅ (Demo-Lauf) |
+| Build-Ansicht: Schritte, Gesamtfortschritt, Restzeit, Livelog (Filter, Debug, Mitscrollen, Kopieren, Speichern) | ✅ |
+| Download per aria2 (JSON-RPC, Fortschritt je Datei, SHA-1-Prüfung, Fortsetzen/Cache, Abbrechen) | ✅ getestet mit echtem Set (8,32 GiB, ~50 MiB/s) |
+| Werkzeuge (aria2c, 7zr, uup-converter-wimlib) laden und per SHA-256 prüfen | ✅ aria2c getestet |
+| Automatische Wiederholung bei Rate-Limit der UUP-dump-API | ✅ |
+| Build starten aus der Auswahl, wahlweise „Nur herunterladen“ | ✅ Nur-Download getestet |
 | ESD-Export per wimlib (ManagedWimLib, alle Kerne, exakter Fortschritt) | ✅ Code, noch nicht mit echtem Image getestet |
-| Converter-Aufruf (uup-converter-wimlib) mit Live-Ausgabe | ✅ Code, noch nicht getestet |
+| Converter bereitstellen und aufrufen (uup-converter-wimlib) mit Live-Ausgabe | ✅ Code, noch nicht getestet (braucht Administratorrechte) |
 | Fensterposition, -größe und Maximiert-Zustand merken (%LOCALAPPDATA%\UUDumpBuilder\window.json) | ✅ |
 | Über-Seite (Über, Lizenzen, Mitwirkende) wie in Win-ProfileKit | ✅ |
-| Download per aria2 (JSON-RPC) | ⏳ offen |
-| Echter Build-Start aus der Auswahl | ⏳ offen (nach Download-Schritt) |
+| Kompletter Build bis zum ISO | ⏳ noch nicht durchgelaufen |
 
 ## Aufbau
 
@@ -54,7 +57,17 @@ dotnet test UUDumpBuilder.slnx
 dotnet run --project src/UUDumpBuilder.App
 ```
 
-Debug-Builds starten ohne Administratorrechte. Release-Builds fordern sie an, weil DISM und Image-Mounts sie brauchen.
+Debug-Builds starten ohne Administratorrechte – damit funktionieren Auswahl, Demo-Lauf und „Nur herunterladen“.
+Für die Konvertierung zum ISO die App als Administrator starten (Release-Builds fordern das automatisch an).
+
+Der Arbeitsordner (Standard `C:\UUDumpBuilder\<Build>_<Arch>_<Sprache>`) darf keine Leerzeichen enthalten.
+Werkzeuge landen in `%LOCALAPPDATA%\UUDumpBuilder\tools`.
+
+Online-Test gegen das echte UUP dump und aria2 (lädt drei kleine Dateien):
+
+```powershell
+$env:UUDB_ONLINE = "1"; dotnet test UUDumpBuilder.slnx --filter "FullyQualifiedName~OnlineTests"
+```
 
 ## Lizenz
 

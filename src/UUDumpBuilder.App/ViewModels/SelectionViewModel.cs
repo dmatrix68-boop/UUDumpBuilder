@@ -6,6 +6,8 @@ using UUDumpBuilder.Core.Api;
 using UUDumpBuilder.Core.Config;
 using UUDumpBuilder.Core.Editions;
 using UUDumpBuilder.Core.Models;
+using UUDumpBuilder.Core.Pipeline;
+using System.IO;
 
 namespace UUDumpBuilder.App.ViewModels;
 
@@ -178,6 +180,55 @@ public partial class SelectionViewModel : ObservableObject
         StatusMessage = "Dateiliste aktualisiert.";
     });
 
+    // ── Build-Start ──────────────────────────────────────────────────
+    /// <summary>Arbeitsordner (ohne Leerzeichen). Darin landen UUPs\, Converter und das fertige ISO.</summary>
+    [ObservableProperty]
+    private string _workDirectory = @"C:\UUDumpBuilder";
+
+    /// <summary>Nur das UUP-Set laden, nicht konvertieren (wie „UUP-Set herunterladen“ auf uupdump.net).</summary>
+    [ObservableProperty]
+    private bool _downloadOnly;
+
+    /// <summary>Wird ausgelöst, wenn ein gültiger Build gestartet werden soll.</summary>
+    public event EventHandler<BuildRequest>? StartBuildRequested;
+
+    [RelayCommand]
+    private void StartBuild()
+    {
+        if (SelectedBuild is null || SelectedLanguage is null)
+        {
+            StatusMessage = "Bitte zuerst Build und Sprache wählen.";
+            return;
+        }
+
+        var editions = SelectedBaseEditionCodes();
+        if (editions.Count == 0)
+        {
+            StatusMessage = "Bitte mindestens eine Edition wählen.";
+            return;
+        }
+
+        if (BuildPlan.ValidateWorkDirectory(WorkDirectory) is { } error)
+        {
+            StatusMessage = error;
+            return;
+        }
+
+        StartBuildRequested?.Invoke(this, new BuildRequest(SelectedBuild, SelectedLanguage.Code, editions, BuildOptions(), WorkDirectory, DownloadOnly));
+    }
+
+    private void SuggestWorkDirectory()
+    {
+        if (SelectedBuild is null)
+        {
+            return;
+        }
+
+        var lang = SelectedLanguage?.Code ?? "xx-xx";
+        var name = $"{SelectedBuild.Build}_{SelectedBuild.Arch}_{lang}";
+        WorkDirectory = Path.Combine(@"C:\UUDumpBuilder", string.Concat(name.Split(Path.GetInvalidFileNameChars())).Replace(' ', '_'));
+    }
+
     public IReadOnlyList<string> SelectedBaseEditionCodes() =>
         EditionItems.Where(e => e.IsSelected).Select(e => e.Code).ToList();
 
@@ -210,6 +261,7 @@ public partial class SelectionViewModel : ObservableObject
 
     partial void OnSelectedLanguageChanged(LanguageInfo? value)
     {
+        SuggestWorkDirectory();
         foreach (var e in EditionItems)
         {
             e.PropertyChanged -= OnEditionChanged;

@@ -191,9 +191,13 @@
                            TextWrapping="Wrap" Margin="0,0,0,12" />
                 <ui:Button Content="Dateiliste &amp; Größe abfragen" Icon="{ui:SymbolIcon DocumentSearch24}"
                            Command="{Binding RefreshFileListCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                <TextBlock Text="Arbeitsordner (ohne Leerzeichen)" FontSize="12" Margin="0,4,0,4"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <ui:TextBox Text="{Binding WorkDirectory, UpdateSourceTrigger=PropertyChanged}" Icon="{ui:SymbolIcon Folder24}" Margin="0,0,0,8" />
+                <CheckBox Content="Nur herunterladen (nicht konvertieren)" IsChecked="{Binding DownloadOnly}" Margin="0,0,0,8"
+                          ToolTip="Lädt das UUP-Set nach &lt;Arbeitsordner&gt;\UUPs. Braucht keine Administratorrechte." />
                 <ui:Button Content="Build starten" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
-                           HorizontalAlignment="Stretch" IsEnabled="False"
-                           ToolTip="Folgt, sobald der Download-Schritt (aria2) fertig ist. Zum Ansehen der Oberfläche: Build → Demo-Lauf." />
+                           HorizontalAlignment="Stretch" Command="{Binding StartBuildCommand}" />
                 <ui:ProgressRing IsIndeterminate="True" Width="28" Height="28" Margin="0,12,0,0"
                                  Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0"
