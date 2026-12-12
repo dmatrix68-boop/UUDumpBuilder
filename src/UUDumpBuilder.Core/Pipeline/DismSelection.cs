@@ -78,8 +78,14 @@ public static class DismSelection
         return FileVersion(Path.Combine(root, "Assessment and Deployment Kit", "Deployment Tools", os, "DISM", "dism.exe"));
     }
 
+    /// <summary>
+    /// Produktversion statt Dateiversion: In der Windows-Sandbox meldet dism.exe als Dateiversion „6.2.…“,
+    /// DISM selbst (und die Produktversion) aber „10.0.…“.
+    /// </summary>
     private static string? FileVersion(string path) =>
         File.Exists(path) && FileVersionInfo.GetVersionInfo(path) is { } v
-            ? $"{v.FileMajorPart}.{v.FileMinorPart}.{v.FileBuildPart}.{v.FilePrivatePart}"
+            ? v.ProductMajorPart > 0
+                ? $"{v.ProductMajorPart}.{v.ProductMinorPart}.{v.ProductBuildPart}.{v.ProductPrivatePart}"
+                : $"{v.FileMajorPart}.{v.FileMinorPart}.{v.FileBuildPart}.{v.FilePrivatePart}"
             : null;
 }

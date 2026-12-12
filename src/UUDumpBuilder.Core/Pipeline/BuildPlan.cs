@@ -36,7 +36,7 @@ public static class BuildPlan
         {
             steps.Add(new PrepareConverterStep());
             steps.Add(new WriteConfigStep(request.Options));
-            steps.Add(new ConverterStep(request.Options));
+            steps.Add(new ConverterStep(request.Options, ConverterStep.MajorBuild(request.Build.Build)));
             if (request.OutputDirectory is { } output && !request.Options.SkipIso)
             {
                 steps.Add(new CopyIsoStep(output, request.OutputDisplayPath));

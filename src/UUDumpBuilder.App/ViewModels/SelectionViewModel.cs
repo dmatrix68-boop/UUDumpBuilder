@@ -440,8 +440,18 @@ public partial class SelectionViewModel : ObservableObject
         return Options;
     }
 
+    /// <summary>„LCU auch in WinRE“ wirkt nur bis Build 26051 – danach setzt der Converter die Option selbst zurück.</summary>
+    public bool LcuWinReSupported =>
+        ConverterStep.MajorBuild(SelectedBuild?.Build) is not { } b || b <= ConverterStep.LcuWinReLastSupportedBuild;
+
+    public string LcuWinReToolTip => LcuWinReSupported
+        ? "Integriert das kumulative Update (LCU) zusätzlich in winre.wim (nur bis Build 26051)."
+        : $"Bei Build {SelectedBuild?.Build} nicht verfügbar: Der Converter integriert das LCU ab Build 26052 nur in boot.wim; WinRE erhält das SafeOS-Update.";
+
     partial void OnSelectedBuildChanged(BuildInfo? value)
     {
+        OnPropertyChanged(nameof(LcuWinReSupported));
+        OnPropertyChanged(nameof(LcuWinReToolTip));
         Languages.Clear();
         EditionItems.Clear();
         FileSet = null;

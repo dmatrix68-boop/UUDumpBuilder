@@ -121,9 +121,12 @@ public sealed partial class ConverterPhaseTracker
     /// Phasen, die convert-UUP.cmd mit diesen Optionen voraussichtlich durchläuft, in der üblichen Reihenfolge.
     /// Die Reihenfolge dient nur der Anzeige; zugeordnet wird über den Titel.
     /// </summary>
-    public static IReadOnlyList<PlannedPhase> Plan(ConvertOptions? options)
+    public static IReadOnlyList<PlannedPhase> Plan(ConvertOptions? options, int? build = null)
     {
         var o = options ?? new ConvertOptions();
+        // convert-UUP.cmd meldet die DISM-Bereinigung nur bei Builds 25380–25999 mit eigener Überschrift;
+        // sonst läuft sie still am Ende von „Updates integrieren“ (ohne Build-Nummer: wie bei aktuellen Builds).
+        var separateCleanup = build is >= 25380 and < 26000;
         var plan = new List<PlannedPhase>
         {
             new("UUP-Informationen prüfen"),
@@ -155,7 +158,9 @@ public sealed partial class ConverterPhaseTracker
 
         if (o.AddUpdates)
         {
-            plan.Add(new("Updates integrieren"));
+            plan.Add(o.Cleanup && !separateCleanup
+                ? new("Updates integrieren (inkl. DISM-Bereinigung)", "Updates integrieren")
+                : new("Updates integrieren"));
         }
 
         if (o.NetFx3)
@@ -165,13 +170,17 @@ public sealed partial class ConverterPhaseTracker
 
         if (o.AddUpdates)
         {
-            if (o.Cleanup)
+            if (o.Cleanup && separateCleanup)
             {
                 plan.Add(new("DISM-Bereinigung"));
             }
 
             plan.Add(new("Image aushängen (Unmount)"));
-            plan.Add(new("install.wim neu aufbauen"));
+            // Bei ESD-Ausgabe baut der Converter install.wim nicht neu auf, sondern exportiert direkt nach install.esd.
+            if (!o.Wim2Esd)
+            {
+                plan.Add(new("install.wim neu aufbauen"));
+            }
         }
 
         plan.Add(new("boot.wim erstellen"));

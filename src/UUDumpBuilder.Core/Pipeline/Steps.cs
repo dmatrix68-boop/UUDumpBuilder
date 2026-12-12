@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using UUDumpBuilder.Core.Config;
 using UUDumpBuilder.Core.Logging;
 using UUDumpBuilder.Core.Processes;
@@ -26,11 +26,18 @@ public sealed class WriteConfigStep(ConvertOptions options) : IBuildStep
 /// Die Phasen des Skripts (WinRE, boot.wim, Updates, Mount/Unmount …) erscheinen als Unterschritte;
 /// der Gesamtfortschritt richtet sich nach den abgeschlossenen Phasen, nicht nach einzelnen DISM-Balken.
 /// </summary>
-public sealed class ConverterStep(ConvertOptions? options = null) : IBuildStep
+public sealed class ConverterStep(ConvertOptions? options = null, int? build = null) : IBuildStep
 {
+    /// <summary>Ab diesem Build setzt convert-UUP.cmd „LCUwinre“ fest auf 0 (WinRE bekommt nur das SafeOS-Update).</summary>
+    public const int LcuWinReLastSupportedBuild = 26051;
+
     public string Id => "convert";
     public string Title => "UUP → ISO konvertieren";
     public double Weight => 50;
+
+    /// <summary>Hauptnummer aus „29716.1013“, sonst null.</summary>
+    public static int? MajorBuild(string? build) =>
+        int.TryParse(build?.Split('.')[0], out var n) ? n : null;
 
     public async Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct)
     {
@@ -42,9 +49,15 @@ public sealed class ConverterStep(ConvertOptions? options = null) : IBuildStep
 
         var environment = new Dictionary<string, string>();
         SelectDism(script, environment, context);
+        if (options is { LcuWinRE: true, SkipWinRE: false } && build > LcuWinReLastSupportedBuild)
+        {
+            context.Log.Log(LogLevel.Warning, "app", Id,
+                $"„LCU auch in WinRE“ wird ab Build {LcuWinReLastSupportedBuild + 1} vom Converter nicht unterstützt – WinRE erhält nur das SafeOS-Update, das LCU nur boot.wim.");
+        }
 
         await RunWithTrackerAsync(
             options,
+            build,
             progress,
             onLine => ProcessRunner.RunAsync(
                 Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
@@ -88,9 +101,9 @@ public sealed class ConverterStep(ConvertOptions? options = null) : IBuildStep
     }
 
     /// <summary>Führt <paramref name="run"/> aus und meldet dabei die erkannten Phasen als Fortschritt.</summary>
-    internal static async Task RunWithTrackerAsync(ConvertOptions? options, IProgress<StepProgress> progress, Func<Action<string>, Task<int>> run)
+    internal static async Task RunWithTrackerAsync(ConvertOptions? options, int? build, IProgress<StepProgress> progress, Func<Action<string>, Task<int>> run)
     {
-        var tracker = new ConverterPhaseTracker(ConverterPhaseTracker.Plan(options));
+        var tracker = new ConverterPhaseTracker(ConverterPhaseTracker.Plan(options, build));
         var gate = new object();
         var lastReport = DateTimeOffset.MinValue;
         var finished = false;
@@ -195,7 +208,7 @@ public sealed class SimulatedConverterStep : IBuildStep
     public double Weight => 50;
 
     public Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct) =>
-        ConverterStep.RunWithTrackerAsync(new ConvertOptions(), progress, async onLine =>
+        ConverterStep.RunWithTrackerAsync(new ConvertOptions(), null, progress, async onLine =>
         {
             foreach (var line in Script())
             {

@@ -164,7 +164,38 @@ public class ConverterPhaseTests
         Assert.DoesNotContain("Microsoft Edge integrieren", titles);
         Assert.DoesNotContain("ISO erstellen", titles);
         Assert.DoesNotContain(titles, t => t.Contains("install.esd"));
+        Assert.Contains("install.wim neu aufbauen", titles);
     }
+
+    [Fact]
+    public void Plan_folgt_dem_echten_Ablauf_bei_aktuellen_Builds()
+    {
+        // Wie im Sandbox-Build 29716.1013: Bereinigung ohne eigene Überschrift, ESD ohne Neuaufbau von install.wim.
+        var titles = ConverterPhaseTracker.Plan(new ConvertOptions(), 29716).Select(p => p.Title).ToList();
+        Assert.DoesNotContain("DISM-Bereinigung", titles);
+        Assert.DoesNotContain("install.wim neu aufbauen", titles);
+        Assert.Contains("Updates integrieren (inkl. DISM-Bereinigung)", titles);
+
+        var old = ConverterPhaseTracker.Plan(new ConvertOptions(), 25398).Select(p => p.Title).ToList();
+        Assert.Contains("DISM-Bereinigung", old);
+        Assert.Contains("Updates integrieren", old);
+    }
+
+    [Fact]
+    public void Updates_Phase_mit_Bereinigung_erkennt_die_Converter_Ueberschrift()
+    {
+        var t = new ConverterPhaseTracker(ConverterPhaseTracker.Plan(new ConvertOptions(), 29716));
+        var now = DateTimeOffset.Now;
+        t.Feed("=== Adding Updates . . .", now);
+        Assert.Contains(t.Snapshot(now), s => s.Title == "Updates integrieren (inkl. DISM-Bereinigung)" && s.State == StepState.Running);
+    }
+
+    [Theory]
+    [InlineData("29716.1013", 29716)]
+    [InlineData("26100.1", 26100)]
+    [InlineData(null, null)]
+    [InlineData("abc", null)]
+    public void Build_Hauptnummer(string? build, int? expected) => Assert.Equal(expected, ConverterStep.MajorBuild(build));
 
     [Fact]
     public void Phasen_werden_gruen_unerwartete_eingefuegt_fehlende_uebersprungen()
