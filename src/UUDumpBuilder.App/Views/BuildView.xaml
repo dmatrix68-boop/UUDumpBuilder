@@ -61,6 +61,8 @@
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="Padding" Value="8,8" />
+                                <!-- Abstand zur (überlagernden) Scrollleiste -->
+                                <Setter Property="Margin" Value="0,0,16,0" />
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
