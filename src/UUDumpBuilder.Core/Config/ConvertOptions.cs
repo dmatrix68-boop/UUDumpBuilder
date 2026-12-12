@@ -31,6 +31,12 @@ public sealed class ConvertOptions
     public bool LcuMsuExpand { get; set; }
     public bool UpdateBootFiles { get; set; }
     public bool ForceDism { get; set; }
+
+    /// <summary>
+    /// Kein INI-Schlüssel des Converters: UUDumpBuilder sorgt dafür, dass convert-UUP.cmd die DISM von Windows
+    /// (System32) nimmt, auch wenn ein Windows ADK installiert ist (das Skript würde sonst dessen DISM wählen).
+    /// </summary>
+    public bool UseSystemDism { get; set; } = true;
     public bool RefEsd { get; set; }
     public bool SkipLcuMsu { get; set; }
     public bool SkipEdge { get; set; }

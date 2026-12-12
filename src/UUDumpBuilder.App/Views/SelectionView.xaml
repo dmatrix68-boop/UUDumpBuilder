@@ -235,6 +235,8 @@
                                 <CheckBox Content="ESD (solid, wimlib)" IsChecked="{Binding Options.Wim2Esd}" />
                                 <CheckBox Content="ESD auch für Zusatz-Editionen" IsChecked="{Binding Options.VirtualWim2Esd}" />
                                 <CheckBox Content="Aufteilen (SWM, FAT32-Sticks)" IsChecked="{Binding Options.Wim2Swm}" />
+                                <CheckBox Content="System-DISM verwenden (statt Windows ADK)" IsChecked="{Binding Options.UseSystemDism}"
+                                          ToolTip="Der Converter nimmt sonst die DISM aus einem installierten Windows ADK. Mit dieser Option immer die DISM von Windows (System32)." />
                             </StackPanel>
 
                             <StackPanel Grid.Column="1" Margin="12,0">

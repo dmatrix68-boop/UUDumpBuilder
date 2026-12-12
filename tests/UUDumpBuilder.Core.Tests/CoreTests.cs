@@ -188,6 +188,38 @@ public class ConverterPhaseTests
     }
 }
 
+public class DismSelectionTests
+{
+    private const string Snippet =
+        "set \"DandIRoot=%KitsRoot%Assessment and Deployment Kit\\Deployment Tools\"\r\n" +
+        "if exist \"%DandIRoot%\\%xOS%\\DISM\\dism.exe\" (\r\n" +
+        "set _ADK=1\r\n" +
+        ")\r\n";
+
+    [Fact]
+    public void Patch_ergaenzt_Abfrage_einmalig()
+    {
+        var once = DismSelection.Patch(Snippet);
+        Assert.NotNull(once);
+        Assert.Contains("if not defined UUDB_SYSTEM_DISM if exist \"%DandIRoot%\\%xOS%\\DISM\\dism.exe\" (\r\n", once);
+        Assert.Same(once, DismSelection.Patch(once!)); // zweiter Aufruf ändert nichts
+        Assert.Equal(Snippet.Length + "if not defined UUDB_SYSTEM_DISM ".Length, once!.Length);
+    }
+
+    [Fact]
+    public void Patch_aendert_nichts_wenn_Stelle_fehlt_oder_mehrdeutig() =>
+        Assert.Multiple(
+            () => Assert.Null(DismSelection.Patch("echo nichts")),
+            () => Assert.Null(DismSelection.Patch(Snippet + Snippet)));
+
+    [Fact]
+    public void Option_ist_standardmaessig_an_und_nicht_in_der_ini()
+    {
+        Assert.True(new ConvertOptions().UseSystemDism);
+        Assert.DoesNotContain("UseSystemDism", ConvertConfigWriter.BuildIni(new ConvertOptions()));
+    }
+}
+
 public class ExperimentalPickTests
 {
     private static Models.BuildInfo B(string build, int day) =>

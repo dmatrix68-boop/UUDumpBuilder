@@ -40,6 +40,9 @@ public sealed class ConverterStep(ConvertOptions? options = null) : IBuildStep
             throw new FileNotFoundException("convert-UUP.cmd fehlt im Arbeitsverzeichnis (Converter noch nicht entpackt).", script);
         }
 
+        var environment = new Dictionary<string, string>();
+        SelectDism(script, environment, context);
+
         await RunWithTrackerAsync(
             options,
             progress,
@@ -51,7 +54,37 @@ public sealed class ConverterStep(ConvertOptions? options = null) : IBuildStep
                 "converter",
                 Id,
                 onLine,
-                ct));
+                ct,
+                environment));
+    }
+
+    /// <summary>System-DISM statt ADK-DISM erzwingen (Standard) und die verwendete Version ins Livelog schreiben.</summary>
+    private void SelectDism(string script, Dictionary<string, string> environment, BuildContext context)
+    {
+        var system = DismSelection.SystemDismVersion() ?? "?";
+        var adk = DismSelection.AdkDismVersion();
+        if (adk is null)
+        {
+            context.Log.Log(LogLevel.Info, "app", Id, $"DISM: System {system} (kein Windows ADK installiert)");
+            return;
+        }
+
+        if (options?.UseSystemDism == false)
+        {
+            context.Log.Log(LogLevel.Info, "app", Id, $"DISM: Windows ADK {adk} (System-DISM {system} abgewählt)");
+            return;
+        }
+
+        if (DismSelection.PatchScript(script))
+        {
+            environment[DismSelection.SwitchVariable] = "1";
+            context.Log.Log(LogLevel.Info, "app", Id, $"DISM: System {system} (Windows ADK {adk} wird nicht verwendet)");
+        }
+        else
+        {
+            context.Log.Log(LogLevel.Warning, "app", Id,
+                $"DISM: Stelle für die ADK-Erkennung in convert-UUP.cmd nicht gefunden – der Converter nimmt die ADK-DISM {adk}.");
+        }
     }
 
     /// <summary>Führt <paramref name="run"/> aus und meldet dabei die erkannten Phasen als Fortschritt.</summary>
