@@ -34,7 +34,7 @@ public static class BuildPlan
         {
             steps.Add(new PrepareConverterStep());
             steps.Add(new WriteConfigStep(request.Options));
-            steps.Add(new ConverterStep());
+            steps.Add(new ConverterStep(request.Options));
         }
 
         return steps;

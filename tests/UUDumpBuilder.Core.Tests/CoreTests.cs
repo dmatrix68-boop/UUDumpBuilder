@@ -93,6 +93,101 @@ public class VersionPresetTests
     }
 }
 
+public class ConverterPhaseTests
+{
+    [Theory]
+    [InlineData("\u001b[100;97m=== Adding Microsoft Edge . . .\u001b[0m", "Microsoft Edge integrieren")]
+    [InlineData("[100;97m=== Adding Apps . . .[0m", "Store-Apps integrieren")]
+    [InlineData("=== Creating winre.wim . . .", "WinRE (winre.wim) erstellen")]
+    [InlineData("=== Creating boot.wim . . .", "boot.wim erstellen")]
+    [InlineData("=== Adding winre.wim to install.wim . . .", "WinRE in install.wim einfügen")]
+    [InlineData("=== Updating install.wim / 2 image{s} . . .", "install.wim aktualisieren (2 Images)")]
+    [InlineData("=== Converting install.wim to install.esd . . .", "install.wim → install.esd (ESD-Kompression)")]
+    [InlineData("=== Creating Edition: Pro N", "Edition erzeugen: Pro N")]
+    [InlineData("Mounting image", "Image einbinden (Mount)")]
+    [InlineData("Unmounting image", "Image aushängen (Unmount)")]
+    public void Phasen_werden_erkannt_und_uebersetzt(string line, string expected) =>
+        Assert.Equal(expected, ConverterPhaseTracker.PhaseTitle(ConverterPhaseTracker.StripAnsi(line)));
+
+    [Theory]
+    [InlineData("=== Running UUP Converter v128m ===")]
+    [InlineData("=== Configured Options . . .")]
+    [InlineData("==== ERROR ====")]
+    [InlineData("Microsoft.WindowsStore_8wekyb3d8bbwe")]
+    [InlineData("[=========================81.0%=============            ]")]
+    public void Keine_Phase(string line) => Assert.Null(ConverterPhaseTracker.PhaseTitle(line));
+
+    [Theory]
+    [InlineData("[=========================81.0%=============            ]", true)]
+    [InlineData("[                           0.0%                           ]", true)]
+    [InlineData("[==========================100.0%==========================]", true)]
+    [InlineData("Archiving file data: 1200 MiB of 6000 MiB (20%) done", true)]
+    [InlineData("The operation completed successfully.", false)]
+    [InlineData("=== Adding Apps . . .", false)]
+    [InlineData("Image Version: 10.0.26100.6", false)]
+    public void Fortschrittszeilen(string line, bool expected) => Assert.Equal(expected, ConverterPhaseTracker.IsProgressLine(line));
+
+    [Fact]
+    public void Geplante_Phasen_stehen_von_Anfang_an_als_ausstehend_da()
+    {
+        var plan = ConverterPhaseTracker.Plan(new ConvertOptions { VirtualEditions = ["Enterprise", "Education"] });
+        var snap = new ConverterPhaseTracker(plan).Snapshot(DateTimeOffset.Now);
+
+        Assert.True(snap.Count >= 10);
+        Assert.All(snap, s => Assert.Equal(StepState.Pending, s.State));
+        Assert.Equal("UUP-Informationen prüfen", snap[0].Title);
+        Assert.Equal("ISO erstellen", snap[^1].Title);
+        Assert.Contains(snap, s => s.Title == "WinRE (winre.wim) erstellen");
+        Assert.Contains(snap, s => s.Title == "Zusätzliche Editionen erzeugen (2)");
+    }
+
+    [Fact]
+    public void Optionen_bestimmen_den_Plan()
+    {
+        var titles = ConverterPhaseTracker.Plan(new ConvertOptions { SkipWinRE = true, SkipEdge = true, Wim2Esd = false, SkipIso = true })
+            .Select(p => p.Title).ToList();
+        Assert.DoesNotContain("WinRE (winre.wim) erstellen", titles);
+        Assert.DoesNotContain("Microsoft Edge integrieren", titles);
+        Assert.DoesNotContain("ISO erstellen", titles);
+        Assert.DoesNotContain(titles, t => t.Contains("install.esd"));
+    }
+
+    [Fact]
+    public void Phasen_werden_gruen_unerwartete_eingefuegt_fehlende_uebersprungen()
+    {
+        var t = new ConverterPhaseTracker([new("UUP-Informationen prüfen"), new("install.wim erstellen"), new("Microsoft Edge integrieren"), new("ISO erstellen")]);
+        var now = DateTimeOffset.Now;
+
+        t.Feed("=== Checking UUP Info . . .", now);
+        t.Feed("=== Creating install.wim . . .", now.AddSeconds(2));
+        t.Feed("Applying image", now.AddSeconds(3)); // nicht geplant → nach „install.wim erstellen“ einfügen
+        t.Feed("[==========================100.0%==========================]", now.AddSeconds(4));
+        var snap = t.Snapshot(now.AddSeconds(4));
+        Assert.Equal(["UUP-Informationen prüfen", "install.wim erstellen", "Image anwenden", "Microsoft Edge integrieren", "ISO erstellen"], snap.Select(s => s.Title));
+        Assert.Equal([StepState.Completed, StepState.Completed, StepState.Running, StepState.Pending, StepState.Pending], snap.Select(s => s.State));
+        Assert.Equal(TimeSpan.FromSeconds(2), snap[0].Duration);
+        Assert.True(t.Fraction < 0.75, $"Ein DISM-Balken bei 100 % darf nicht die ganze Konvertierung füllen ({t.Fraction:P0}).");
+
+        t.Feed("=== Creating ISO . . .", now.AddSeconds(6)); // Edge kam nicht
+        t.Finish(now.AddSeconds(8), success: true);
+        snap = t.Snapshot(now.AddSeconds(8));
+        Assert.Equal(StepState.Skipped, snap[3].State);
+        Assert.Equal(StepState.Completed, snap[4].State);
+        Assert.Equal(1, t.Fraction);
+    }
+
+    [Fact]
+    public void Gleichartige_Meldungen_bleiben_eine_Phase()
+    {
+        var t = new ConverterPhaseTracker([new("Zusätzliche Editionen erzeugen (2)", "Edition erzeugen")]);
+        var now = DateTimeOffset.Now;
+        t.Feed("=== Creating Edition: Enterprise", now);
+        Assert.False(t.Feed("=== Creating Edition: Education", now.AddSeconds(1)));
+        Assert.Single(t.Snapshot(now));
+        Assert.Equal("Zusätzliche Editionen erzeugen (2)", t.Current);
+    }
+}
+
 public class ExperimentalPickTests
 {
     private static Models.BuildInfo B(string build, int day) =>

@@ -35,9 +35,57 @@ public partial class StepViewModel(IBuildStep step) : ObservableObject
 
     [ObservableProperty]
     private string? _durationText;
+
+    /// <summary>Unterschritte (z. B. die Phasen des Converters).</summary>
+    public ObservableCollection<SubStepViewModel> SubSteps { get; } = [];
+
+    public void UpdateSubSteps(IReadOnlyList<SubStepSnapshot> snapshot)
+    {
+        for (var i = 0; i < snapshot.Count; i++)
+        {
+            if (i >= SubSteps.Count)
+            {
+                SubSteps.Add(new SubStepViewModel());
+            }
+
+            SubSteps[i].Apply(snapshot[i]);
+        }
+    }
 }
 
-/// <summary>Build-Ansicht: Schritte, Gesamtfortschritt, Restzeit und Livelog.</summary>
+public partial class SubStepViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private string _title = "";
+
+    [ObservableProperty]
+    private StepState _state;
+
+    [ObservableProperty]
+    private double _percent;
+
+    [ObservableProperty]
+    private bool _hasProgress;
+
+    /// <summary>Ausstehende und übersprungene Phasen werden abgeblendet dargestellt.</summary>
+    [ObservableProperty]
+    private double _opacity = 1;
+
+    [ObservableProperty]
+    private string? _durationText;
+
+    public void Apply(SubStepSnapshot s)
+    {
+        Title = s.Title;
+        State = s.State;
+        HasProgress = s.State == StepState.Running && s.Fraction is not null;
+        Opacity = s.State is StepState.Pending or StepState.Skipped ? 0.5 : 1;
+        Percent = (s.Fraction ?? 0) * 100;
+        DurationText = s.Duration is { } d ? d.ToString(d.TotalHours >= 1 ? @"h\:mm\:ss" : @"mm\:ss") : null;
+    }
+}
+
+/// <summary>Build-Ansicht: Schritte, Gesamtfortschritt, Laufzeit und Livelog.</summary>
 public partial class BuildViewModel : ObservableObject, ILogSink
 {
     private const int MaxLogLines = 50_000;
@@ -71,9 +119,6 @@ public partial class BuildViewModel : ObservableObject, ILogSink
 
     [ObservableProperty]
     private double _overallPercent;
-
-    [ObservableProperty]
-    private string _remainingText = "–";
 
     [ObservableProperty]
     private string _elapsedText = "00:00:00";
@@ -167,22 +212,24 @@ public partial class BuildViewModel : ObservableObject, ILogSink
             vm.IsIndeterminate = e.Progress.Fraction is null;
             vm.Percent = (e.Progress.Fraction ?? 0) * 100;
             vm.Detail = e.Progress.Detail;
+            if (e.Progress.SubSteps is { } subs)
+            {
+                vm.UpdateSubSteps(subs);
+            }
+
             OverallPercent = e.OverallFraction * 100;
-            RemainingText = e.Remaining is { } r ? $"noch ca. {FormatDuration(r)}" : "wird geschätzt …";
             SpeedText = e.Progress.BytesPerSecond is { } bps ? $"{bps / 1048576:N1} MiB/s" : null;
         };
 
         _cts = new CancellationTokenSource();
         IsRunning = true;
         OverallPercent = 0;
-        RemainingText = "wird geschätzt …";
         _elapsed.Restart();
         _clockTimer.Start();
         try
         {
             var ok = await pipeline.RunAsync(new BuildContext(workDirectory, this), _cts.Token);
             StatusText = ok ? "Fertig" : _cts.IsCancellationRequested ? "Abgebrochen" : "Fehlgeschlagen";
-            RemainingText = ok ? "fertig" : "–";
             if (ok)
             {
                 OverallPercent = 100;
@@ -210,7 +257,15 @@ public partial class BuildViewModel : ObservableObject, ILogSink
 
         while (_pending.TryDequeue(out var e))
         {
-            Log.Add(e);
+            // Fortschrittsbalken (DISM, wimlib) füllen sich in einer Zeile statt je Prozentschritt eine neue anzulegen.
+            if (e.IsProgress && Log.Count > 0 && Log[^1] is { IsProgress: true } last && last.Source == e.Source && last.StepId == e.StepId)
+            {
+                Log[^1] = e;
+            }
+            else
+            {
+                Log.Add(e);
+            }
         }
 
         while (Log.Count > MaxLogLines)
@@ -245,7 +300,4 @@ public partial class BuildViewModel : ObservableObject, ILogSink
 
     private static string FormatLog(IEnumerable<LogEntry> entries) =>
         string.Join(Environment.NewLine, entries.Select(e => $"{e.Time:HH:mm:ss.fff} [{e.Level,-7}] {e.Source,-9} {e.Message}"));
-
-    private static string FormatDuration(TimeSpan t) =>
-        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" : t.TotalMinutes >= 1 ? $"{t.Minutes} min {t.Seconds} s" : $"{t.Seconds} s";
 }

@@ -66,8 +66,16 @@ public static class ProcessRunner
                 return;
             }
 
-            log.Log(Classify(line, level), source, stepId, line);
-            onLine?.Invoke(line);
+            // Farbcodes (ANSI) entfernen; reine Fortschrittsbalken ersetzen im Livelog die vorige Balkenzeile.
+            var clean = Pipeline.ConverterPhaseTracker.StripAnsi(line);
+            if (string.IsNullOrWhiteSpace(clean))
+            {
+                return;
+            }
+
+            var isProgress = Pipeline.ConverterPhaseTracker.IsProgressLine(clean);
+            log.Write(new LogEntry(DateTimeOffset.Now, isProgress ? LogLevel.Info : Classify(clean, level), source, stepId, clean) { IsProgress = isProgress });
+            onLine?.Invoke(clean);
         }
     }
 

@@ -23,9 +23,10 @@ public sealed class WriteConfigStep(ConvertOptions options) : IBuildStep
 
 /// <summary>
 /// Stufe 1: ruft den bewährten uup-converter-wimlib (convert-UUP.cmd) auf und streamt dessen Ausgabe.
-/// Fortschritt ist hier noch unbestimmt; Prozentangaben in der Ausgabe werden übernommen, wenn vorhanden.
+/// Die Phasen des Skripts (WinRE, boot.wim, Updates, Mount/Unmount …) erscheinen als Unterschritte;
+/// der Gesamtfortschritt richtet sich nach den abgeschlossenen Phasen, nicht nach einzelnen DISM-Balken.
 /// </summary>
-public sealed partial class ConverterStep : IBuildStep
+public sealed class ConverterStep(ConvertOptions? options = null) : IBuildStep
 {
     public string Id => "convert";
     public string Title => "UUP → ISO konvertieren";
@@ -39,32 +40,68 @@ public sealed partial class ConverterStep : IBuildStep
             throw new FileNotFoundException("convert-UUP.cmd fehlt im Arbeitsverzeichnis (Converter noch nicht entpackt).", script);
         }
 
-        progress.Report(new StepProgress(null, "läuft …"));
-        var exit = await ProcessRunner.RunAsync(
-            Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
-            "/c convert-UUP.cmd",
-            context.WorkDirectory,
-            context.Log,
-            "converter",
-            Id,
-            line =>
+        await RunWithTrackerAsync(
+            options,
+            progress,
+            onLine => ProcessRunner.RunAsync(
+                Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
+                "/c convert-UUP.cmd",
+                context.WorkDirectory,
+                context.Log,
+                "converter",
+                Id,
+                onLine,
+                ct));
+    }
+
+    /// <summary>Führt <paramref name="run"/> aus und meldet dabei die erkannten Phasen als Fortschritt.</summary>
+    internal static async Task RunWithTrackerAsync(ConvertOptions? options, IProgress<StepProgress> progress, Func<Action<string>, Task<int>> run)
+    {
+        var tracker = new ConverterPhaseTracker(ConverterPhaseTracker.Plan(options));
+        var gate = new object();
+        var lastReport = DateTimeOffset.MinValue;
+        var finished = false;
+
+        void Report(bool force)
+        {
+            var now = DateTimeOffset.Now;
+            if (!force && now - lastReport < TimeSpan.FromMilliseconds(150))
             {
-                var m = PercentRegex().Match(line);
-                if (m.Success && double.TryParse(m.Groups[1].Value, out var pct))
+                return; // DISM meldet sehr oft – die Oberfläche braucht nicht jede Zwischenstufe
+            }
+
+            lastReport = now;
+            var phases = tracker.Snapshot(now);
+            var detail = tracker.Current ?? (finished ? $"{phases.Count} Phasen" : "läuft …");
+            progress.Report(new StepProgress(tracker.Fraction, detail, null, phases));
+        }
+
+        // Alle geplanten Phasen sofort zeigen, damit man sieht, was noch kommt.
+        progress.Report(new StepProgress(0, "startet …", null, tracker.Snapshot(DateTimeOffset.Now)));
+        var exit = await run(line =>
+        {
+            lock (gate)
+            {
+                var before = tracker.Current;
+                if (tracker.Feed(line, DateTimeOffset.Now))
                 {
-                    progress.Report(new StepProgress(Math.Clamp(pct / 100, 0, 1), line.Trim()));
+                    Report(force: tracker.Current != before);
                 }
-            },
-            ct);
+            }
+        });
+
+        lock (gate)
+        {
+            tracker.Finish(DateTimeOffset.Now, exit == 0);
+            finished = true;
+            Report(force: true);
+        }
 
         if (exit != 0)
         {
             throw new InvalidOperationException($"convert-UUP.cmd endete mit Code {exit}.");
         }
     }
-
-    [GeneratedRegex(@"(\d{1,3}(?:\.\d+)?)\s?%")]
-    private static partial Regex PercentRegex();
 }
 
 /// <summary>Stufe 2: ESD-Export selbst per wimlib (Priorität 3).</summary>
@@ -110,15 +147,90 @@ public sealed class SimulatedStep(string id, string title, double weight, TimeSp
         new SimulatedStep("download", "UUP-Set herunterladen (aria2)", 35, TimeSpan.FromSeconds(12), "aria2",
             "[#1] Microsoft-Windows-Client-Features-Package.esd 34 MiB/s", "[#2] Core_de-de.esd 41 MiB/s",
             "WARN: Verbindung zurückgesetzt, neuer Versuch (1/5)", "[#5] Windows11.0-KB-…-x64.msu 38 MiB/s", "Download abgeschlossen, SHA-1 geprüft"),
-        new SimulatedStep("convert", "install.wim erzeugen", 20, TimeSpan.FromSeconds(8), "converter",
-            "Creating Setup Media Layout", "Applying Professional image", "Exporting Core image"),
-        new SimulatedStep("updates", "Updates integrieren (DISM)", 15, TimeSpan.FromSeconds(6), "dism",
-            "Adding package Windows11.0-KB…-x64", "Image Version: 10.0.26300.10253"),
-        new SimulatedStep("virtual", "Zusätzliche Editionen erzeugen", 10, TimeSpan.FromSeconds(5), "dism",
-            "Enterprise", "Education", "ProfessionalWorkstation"),
-        new SimulatedStep("esd", "install.wim → install.esd (wimlib)", 15, TimeSpan.FromSeconds(8), "wimlib",
-            "LZMS solid, 16 Threads", "Komprimiere: 25 %", "Komprimiere: 50 %", "Komprimiere: 75 %", "ESD geschrieben: 5.912 MiB"),
-        new SimulatedStep("iso", "ISO erstellen", 3, TimeSpan.FromSeconds(3), "converter",
-            "26300.10253_amd64_de-de_PROFESSIONAL.iso"),
+        new SimulatedConverterStep(),
     ];
+}
+
+/// <summary>
+/// Demo: spielt typische Ausgaben von convert-UUP.cmd ab (Phasen, DISM-Balken, Farbcodes) – gleiche Auswertung
+/// wie beim echten Converter, aber ohne Adminrechte und ohne Änderungen am System.
+/// </summary>
+public sealed class SimulatedConverterStep : IBuildStep
+{
+    public string Id => "convert";
+    public string Title => "UUP → ISO konvertieren";
+    public double Weight => 50;
+
+    public Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct) =>
+        ConverterStep.RunWithTrackerAsync(new ConvertOptions(), progress, async onLine =>
+        {
+            foreach (var line in Script())
+            {
+                await Task.Delay(ConverterPhaseTracker.IsProgressLine(line) ? 150 : 300, ct);
+                var clean = ConverterPhaseTracker.StripAnsi(line);
+                var isProgress = ConverterPhaseTracker.IsProgressLine(clean);
+                context.Log.Write(new LogEntry(DateTimeOffset.Now, LogLevel.Info, "converter", Id, clean) { IsProgress = isProgress });
+                onLine(clean);
+            }
+
+            return 0;
+        });
+
+    private static IEnumerable<string> Script()
+    {
+        const string esc = "\u001b";
+        IEnumerable<string> Bar(int step = 10) =>
+            Enumerable.Range(0, 100 / step + 1).Select(i =>
+            {
+                var pct = i * step;
+                var filled = new string('=', pct / 4);
+                return $"[{filled.PadRight(25)}{pct,5:0.0}%{new string('=', pct / 4).PadRight(25)}]";
+            });
+
+        yield return "=== Checking UUP Info . . .";
+        yield return "Build: 26340.10147  Arch: x64  Lang: de-de";
+        yield return "=== Creating Setup Media Layout . . .";
+        yield return "=== Creating install.wim . . .";
+        yield return "Applying image";
+        foreach (var b in Bar()) yield return b;
+        yield return "The operation completed successfully.";
+        yield return "=== Creating winre.wim . . .";
+        yield return "Exporting image";
+        foreach (var b in Bar(20)) yield return b;
+        yield return "=== Adding winre.wim to install.wim . . .";
+        yield return "=== Updating install.wim / 1 image{s} . . .";
+        yield return "Mounting image";
+        foreach (var b in Bar()) yield return b;
+        yield return "The operation completed successfully.";
+        yield return $"{esc}[100;97m=== Adding Microsoft Edge . . .{esc}[0m";
+        yield return "Deployment Image Servicing and Management tool";
+        yield return "Version: 10.0.28000.1";
+        yield return "Image Version: 10.0.26100.6";
+        foreach (var b in Bar(5)) yield return b;
+        yield return "The operation completed successfully.";
+        yield return $"{esc}[100;97m=== Adding Apps . . .{esc}[0m";
+        yield return "Microsoft.NET.Native.Framework.x64.2.2";
+        yield return "Microsoft.VCLibs.x64.14.00.Desktop";
+        yield return "Microsoft.WindowsStore_8wekyb3d8bbwe";
+        yield return "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
+        yield return "=== Adding Updates . . .";
+        foreach (var b in Bar(5)) yield return b;
+        yield return "=== Running DISM Cleanup . . .";
+        foreach (var b in Bar()) yield return b;
+        yield return "Unmounting image";
+        foreach (var b in Bar(20)) yield return b;
+        yield return "The operation completed successfully.";
+        yield return "=== Rebuilding install.wim . . .";
+        yield return "=== Creating boot.wim . . .";
+        foreach (var b in Bar(20)) yield return b;
+        yield return "=== Converting install.wim to install.esd . . .";
+        for (var p = 0; p <= 100; p += 10)
+        {
+            yield return $"Archiving file data: {p * 60} MiB of 6000 MiB ({p}%) done";
+        }
+
+        yield return "=== Creating ISO . . .";
+        yield return "26340.10147_amd64_de-de_PROFESSIONAL.iso";
+        yield return "Done.";
+    }
 }

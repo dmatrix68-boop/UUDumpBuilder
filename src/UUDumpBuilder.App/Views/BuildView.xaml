@@ -27,9 +27,7 @@
                                    Text="{Binding OverallPercent, StringFormat={}{0:0} %}" />
                     </Grid>
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Timer24" Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding RemainingText}" Margin="0,0,24,0" VerticalAlignment="Center" />
-                        <ui:SymbolIcon Symbol="Clock24" Margin="0,0,6,0" />
+                        <ui:SymbolIcon Symbol="Clock24" Margin="0,0,6,0" ToolTip="Bisherige Laufzeit" />
                         <TextBlock Text="{Binding ElapsedText}" Margin="0,0,24,0" VerticalAlignment="Center" />
                         <ui:SymbolIcon Symbol="ArrowDownload24" Margin="0,0,6,0" />
                         <TextBlock Text="{Binding SpeedText, TargetNullValue=–}" VerticalAlignment="Center" />
@@ -38,7 +36,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
                     <ui:Button Content="Demo-Lauf" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
                                Command="{Binding StartDemoCommand}" Margin="0,0,8,0"
-                               ToolTip="Simulierter Build ohne Download – zeigt Schritte, Restzeit und Livelog." />
+                               ToolTip="Simulierter Build ohne Download – zeigt Schritte, Converter-Phasen und Livelog." />
                     <ui:Button Content="Abbrechen" Icon="{ui:SymbolIcon Stop24}" Command="{Binding CancelCommand}" />
                 </StackPanel>
             </Grid>
@@ -77,6 +75,7 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <ui:SymbolIcon Grid.RowSpan="2" Margin="0,0,10,0" FontSize="20" VerticalAlignment="Top"
                                                    Symbol="{Binding State, Converter={StaticResource StepStateToSymbol}}"
@@ -89,6 +88,34 @@
                                     <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Detail}" FontSize="11"
                                                Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                TextTrimming="CharacterEllipsis" />
+                                    <!-- Unterschritte, z. B. die Phasen des Converters -->
+                                    <ItemsControl Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" ItemsSource="{Binding SubSteps}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,3,0,3" Opacity="{Binding Opacity}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <ui:SymbolIcon Margin="0,0,8,0" FontSize="14" VerticalAlignment="Center"
+                                                                   Symbol="{Binding State, Converter={StaticResource StepStateToSymbol}}"
+                                                                   Foreground="{Binding State, Converter={StaticResource StepStateToBrush}}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Title}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11" Margin="8,0,0,0"
+                                                               VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                    <ProgressBar Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Height="3" Margin="0,4,0,0"
+                                                                 Maximum="100" Value="{Binding Percent}"
+                                                                 Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
