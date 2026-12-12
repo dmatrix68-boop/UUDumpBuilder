@@ -54,15 +54,43 @@
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Build-Schritte" />
                     <TextBlock DockPanel.Dock="Bottom" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               Text="Klick auf einen Schritt filtert das Livelog auf diesen Abschnitt." />
+                               Text="Klick auf einen Schritt filtert das Livelog auf diesen Abschnitt – erneuter Klick (oder Esc) hebt den Filter wieder auf." />
                     <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyDown="StepList_KeyDown">
                         <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Style TargetType="ListBoxItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="Padding" Value="8,8" />
+                                <Setter Property="Padding" Value="10,8,8,8" />
                                 <!-- Abstand zur (überlagernden) Scrollleiste -->
-                                <Setter Property="Margin" Value="0,0,16,0" />
+                                <Setter Property="Margin" Value="0,0,16,2" />
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <EventSetter Event="PreviewMouseLeftButtonDown" Handler="StepItem_PreviewMouseLeftButtonDown" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <!-- Dezente Markierung: leichter Akzent-Hauch und Balken links statt vollflächigem Blau -->
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Grid>
+                                                <Border x:Name="Hover" CornerRadius="6" Background="Transparent" />
+                                                <Border x:Name="Tint" CornerRadius="6" Opacity="0"
+                                                        Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                                                <Border x:Name="Bar" Width="3" CornerRadius="2" Margin="0,8" HorizontalAlignment="Left"
+                                                        Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed" />
+                                                <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Hover" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Tint" Property="Opacity" Value="0.12" />
+                                                    <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
