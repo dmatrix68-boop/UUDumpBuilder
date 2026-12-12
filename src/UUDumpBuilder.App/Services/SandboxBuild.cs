@@ -29,7 +29,7 @@ public static class SandboxBuild
         try
         {
             Directory.CreateDirectory(hostOutputDirectory);
-            var name = new DirectoryInfo(hostOutputDirectory).Name;
+            var name = WorkFolderName(state);
             var sandboxState = state with
             {
                 WorkDirectory = WindowsSandbox.SandboxWorkDirectory(name),
@@ -59,6 +59,18 @@ public static class SandboxBuild
             error = $"Sandbox konnte nicht gestartet werden: {ex.Message}";
             return false;
         }
+    }
+
+    /// <summary>Ordnername in der Sandbox nach dem Build, z. B. „26320.10137_amd64_de-de“ (wie der Standard-Arbeitsordner).</summary>
+    internal static string WorkFolderName(SelectionState state)
+    {
+        var name = $"{state.Build.Build}_{state.Build.Arch}_{state.Language ?? "xx-xx"}";
+        foreach (var c in Path.GetInvalidFileNameChars().Append(' '))
+        {
+            name = name.Replace(c, '_');
+        }
+
+        return name;
     }
 
     /// <summary>In der Sandbox: liest die übergebene Auswahl (Startargument --sandbox-state &lt;Datei&gt;) und löscht die Datei.</summary>
