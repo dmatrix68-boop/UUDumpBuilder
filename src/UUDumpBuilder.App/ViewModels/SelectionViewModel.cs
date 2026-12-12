@@ -8,6 +8,7 @@ using UUDumpBuilder.Core.Editions;
 using UUDumpBuilder.Core.Models;
 using UUDumpBuilder.Core.Pipeline;
 using Architecture = UUDumpBuilder.Core.Models.Architecture;
+using UUDumpBuilder.App.Services;
 using System.IO;
 
 namespace UUDumpBuilder.App.ViewModels;
@@ -95,7 +96,9 @@ public partial class SelectionViewModel : ObservableObject
     public ObservableCollection<SelectableItem> VirtualEditionItems { get; } = [];
 
     // ── Schritt 4: Optionen ──────────────────────────────────────────
-    public ConvertOptions Options { get; } = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    private ConvertOptions _options = new();
 
     public IReadOnlyList<AppsLevel> AppsLevels { get; } = Enum.GetValues<AppsLevel>();
 
@@ -163,8 +166,15 @@ public partial class SelectionViewModel : ObservableObject
     });
 
     /// <summary>Beim Wechsel der Architektur die gewählte Version gleich neu laden, sonst die Liste leeren.</summary>
+    private bool _suppressArchReload;
+
     partial void OnIsArm64Changed(bool value)
     {
+        if (_suppressArchReload)
+        {
+            return;
+        }
+
         if (SelectedPreset is { } preset)
         {
             _ = UsePresetCommand.ExecuteAsync(preset);
@@ -260,6 +270,69 @@ public partial class SelectionViewModel : ObservableObject
         WorkDirectory = Path.Combine(@"C:\UUDumpBuilder", string.Concat(name.Split(Path.GetInvalidFileNameChars())).Replace(' ', '_'));
     }
 
+    // ── Auswahl sichern/wiederherstellen (für den Neustart mit Administratorrechten) ──
+    private SelectionState? _restore;
+    private TaskCompletionSource? _restoreDone;
+
+    /// <summary>Momentaufnahme der Auswahl. Null, solange kein Build gewählt ist.</summary>
+    public SelectionState? CaptureState(bool autoStartBuild) => SelectedBuild is null ? null : new SelectionState
+    {
+        Build = SelectedBuild,
+        Language = SelectedLanguage?.Code,
+        Editions = SelectedBaseEditionCodes().ToList(),
+        VirtualEditions = VirtualEditionItems.Where(v => v.IsSelected).Select(v => v.Code).ToList(),
+        Options = Options,
+        WorkDirectory = WorkDirectory,
+        DownloadOnly = DownloadOnly,
+        IsArm64 = IsArm64,
+        AutoStartBuild = autoStartBuild,
+    };
+
+    /// <summary>
+    /// Stellt eine gesicherte Auswahl wieder her und wartet, bis Sprachen und Editionen geladen sind.
+    /// Gibt true zurück, wenn Build, Sprache und mindestens eine Edition wiederhergestellt sind.
+    /// </summary>
+    public async Task<bool> RestoreAsync(SelectionState state)
+    {
+        _restore = state;
+        _restoreDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _suppressArchReload = true; // OnIsArm64Changed würde sonst die Liste leeren
+        IsArm64 = state.IsArm64;
+        _suppressArchReload = false;
+        Options = state.Options;
+        Builds.Clear();
+        Builds.Add(state.Build);
+        SelectedBuild = state.Build;
+
+        // Sprachen/Editionen kommen aus der API (mit Wiederholungen bei Rate-Limit); höchstens 90 s warten.
+        var finished = await Task.WhenAny(_restoreDone.Task, Task.Delay(TimeSpan.FromSeconds(90))) == _restoreDone.Task;
+        _restore = null;
+        var complete = finished && SelectedLanguage is not null && SelectedBaseEditionCodes().Count > 0;
+        StatusMessage = complete
+            ? "Auswahl nach dem Neustart wiederhergestellt."
+            : $"Auswahl nur teilweise wiederhergestellt{(StatusMessage is { } m && m.StartsWith("Fehler") ? $" ({m})" : "")} – bitte prüfen und den Build erneut starten.";
+        return complete;
+    }
+
+    private void FinishRestore()
+    {
+        if (_restore is not { } state)
+        {
+            return;
+        }
+
+        var wanted = state.VirtualEditions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var v in VirtualEditionItems.Where(v => v.IsAvailable))
+        {
+            v.IsSelected = wanted.Contains(v.Code);
+        }
+
+        WorkDirectory = state.WorkDirectory;
+        DownloadOnly = state.DownloadOnly;
+        _restore = null;
+        _restoreDone?.TrySetResult();
+    }
+
     public IReadOnlyList<string> SelectedBaseEditionCodes() =>
         EditionItems.Where(e => e.IsSelected).Select(e => e.Code).ToList();
 
@@ -285,7 +358,8 @@ public partial class SelectionViewModel : ObservableObject
                     Languages.Add(l);
                 }
 
-                SelectedLanguage = Languages.FirstOrDefault(l => l.Code == "de-de") ?? Languages.FirstOrDefault();
+                var preferred = _restore?.Language ?? "de-de";
+                SelectedLanguage = Languages.FirstOrDefault(l => l.Code == preferred) ?? Languages.FirstOrDefault();
             });
         }
     }
@@ -308,14 +382,16 @@ public partial class SelectionViewModel : ObservableObject
 
         _ = RunBusy(async () =>
         {
+            var wanted = _restore?.Editions.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? ["PROFESSIONAL"];
             foreach (var e in await _api.ListEditionsAsync(SelectedBuild.Uuid, value.Code))
             {
-                var item = new SelectableItem(e.Code, e.DisplayName) { IsSelected = e.Code is "PROFESSIONAL" };
+                var item = new SelectableItem(e.Code, e.DisplayName) { IsSelected = wanted.Contains(e.Code) };
                 item.PropertyChanged += OnEditionChanged;
                 EditionItems.Add(item);
             }
 
             UpdateVirtualAvailability();
+            FinishRestore();
             OnPropertyChanged(nameof(Summary));
         });
     }
@@ -372,6 +448,7 @@ public partial class SelectionViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusMessage = $"Fehler: {ex.Message}";
+            _restoreDone?.TrySetResult(); // laufende Wiederherstellung nicht hängen lassen
         }
         finally
         {

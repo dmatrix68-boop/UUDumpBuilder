@@ -8,7 +8,14 @@ public partial class MainWindow : FluentWindow
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = new MainViewModel();
+        var vm = new MainViewModel();
+        DataContext = vm;
         Services.WindowPlacement.Attach(this);
+        if (Services.AdminRestart.IsAdministrator)
+        {
+            Title += " (Administrator)";
+        }
+
+        Loaded += async (_, _) => await vm.RestorePendingAsync();
     }
 }
