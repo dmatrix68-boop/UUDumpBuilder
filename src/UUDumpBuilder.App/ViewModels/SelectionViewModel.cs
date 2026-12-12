@@ -317,6 +317,30 @@ public partial class SelectionViewModel : ObservableObject
 
     partial void OnWorkDirectoryChanged(string value) => UpdateDefenderHint();
 
+    /// <summary>Windows-Ordnerdialog für den Arbeitsordner; startet im nächsten vorhandenen Ordner des aktuellen Pfads.</summary>
+    [RelayCommand]
+    private void BrowseWorkDirectory()
+    {
+        var start = WorkDirectory?.Trim();
+        while (!string.IsNullOrEmpty(start) && !Directory.Exists(start))
+        {
+            start = Path.GetDirectoryName(start);
+        }
+
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Arbeitsordner wählen (Pfad ohne Leerzeichen)",
+            InitialDirectory = string.IsNullOrEmpty(start) ? @"C:\" : start,
+        };
+        if (dialog.ShowDialog(Application.Current?.MainWindow) != true)
+        {
+            return;
+        }
+
+        WorkDirectory = dialog.FolderName;
+        StatusMessage = BuildPlan.ValidateWorkDirectory(WorkDirectory) ?? $"Arbeitsordner: {WorkDirectory}";
+    }
+
     private void UpdateDefenderHint()
     {
         if (_defender is null || BuildPlan.ValidateWorkDirectory(WorkDirectory) is not null)
