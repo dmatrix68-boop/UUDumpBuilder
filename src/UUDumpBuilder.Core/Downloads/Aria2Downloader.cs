@@ -23,6 +23,11 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
 {
     private readonly Aria2Options _options = options ?? new Aria2Options();
 
+    /// <summary>Sprach- oder Skalierungspaket einer Store-App, z. B. „Paint_11.2601.440.0_language-de.msix“ oder „…_scale-150.appx“?</summary>
+    public static bool IsResourcePackage(string fileName) =>
+        fileName.Contains("_language-", StringComparison.OrdinalIgnoreCase)
+        || fileName.Contains("_scale-", StringComparison.OrdinalIgnoreCase);
+
     public async Task DownloadAsync(
         IReadOnlyList<UupFile> files,
         string destination,
@@ -115,7 +120,9 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
                     var name = names.GetValueOrDefault(gid, gid);
                     if (item["status"]?.GetValue<string>() == "complete")
                     {
-                        log.Log(LogLevel.Info, "aria2", stepId, $"✓ {name} ({Num(item, "totalLength") / 1048576.0:N1} MiB)");
+                        // Sprach- und Skalierungspakete der Store-Apps (Tausende winzige Dateien) nur im Debug-Log.
+                        log.Log(IsResourcePackage(name) ? LogLevel.Debug : LogLevel.Info, "aria2", stepId,
+                            $"✓ {name} ({Num(item, "totalLength") / 1048576.0:N1} MiB)");
                     }
                     else
                     {

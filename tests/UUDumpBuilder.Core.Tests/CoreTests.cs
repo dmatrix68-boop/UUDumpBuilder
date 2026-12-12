@@ -125,7 +125,21 @@ public class ConverterPhaseTests
     [InlineData("The operation completed successfully.", false)]
     [InlineData("=== Adding Apps . . .", false)]
     [InlineData("Image Version: 10.0.26100.6", false)]
+    [InlineData("37% complete", true)]
+    [InlineData("Scanning source tree (500 files in 44 directories) 0% complete", true)]
+    [InlineData("Scanning source tree complete (981 files in 92 directories)", false)]
+    [InlineData("Storage optimization saved 35 files, 1026048 bytes (0% of image)", false)]
     public void Fortschrittszeilen(string line, bool expected) => Assert.Equal(expected, ConverterPhaseTracker.IsProgressLine(line));
+
+    [Theory]
+    [InlineData("Paint_11.2601.440.0_language-de.msix", true)]
+    [InlineData("GameBar_7.325.7221.0_scale-150.appx", true)]
+    [InlineData("AppInstaller_language-af.msix", true)]
+    [InlineData("Paint_11.2601.440.0_x64.msix", false)]
+    [InlineData("Microsoft-Windows-LanguageFeatures-Basic-de-de-Package-amd64.cab", false)]
+    [InlineData("professional_de-de.esd", false)]
+    public void Sprach_und_Skalierungspakete(string name, bool expected) =>
+        Assert.Equal(expected, UUDumpBuilder.Core.Downloads.Aria2Downloader.IsResourcePackage(name));
 
     [Fact]
     public void Geplante_Phasen_stehen_von_Anfang_an_als_ausstehend_da()

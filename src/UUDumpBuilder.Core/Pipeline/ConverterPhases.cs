@@ -264,7 +264,7 @@ public sealed partial class ConverterPhaseTracker
     public static bool IsProgressLine(string line)
     {
         var l = StripAnsi(line).Trim();
-        return ProgressBarRegex().IsMatch(l) || WimlibProgressRegex().IsMatch(l);
+        return ProgressBarRegex().IsMatch(l) || WimlibProgressRegex().IsMatch(l) || OscdimgProgressRegex().IsMatch(l);
     }
 
     public static string StripAnsi(string line) => AnsiRegex().Replace(line, "");
@@ -349,6 +349,10 @@ public sealed partial class ConverterPhaseTracker
     // wimlib: „Archiving file data: 1234 MiB of 5678 MiB (21%) done“, „Applying …: 50% done“
     [GeneratedRegex(@"\d{1,3}%\)?\s*done$", RegexOptions.IgnoreCase)]
     private static partial Regex WimlibProgressRegex();
+
+    // oscdimg (ISO erstellen): „37% complete“ bzw. „Scanning source tree (500 files in 44 directories) 0% complete“
+    [GeneratedRegex(@"\d{1,3}%\s+complete$", RegexOptions.IgnoreCase)]
+    private static partial Regex OscdimgProgressRegex();
 
     [GeneratedRegex(@"\x1B?\[[0-9;]*m")]
     private static partial Regex AnsiRegex();
