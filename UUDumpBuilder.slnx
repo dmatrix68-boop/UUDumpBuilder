@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/UUDumpBuilder.Core/UUDumpBuilder.Core.csproj" />
+    <Project Path="src/UUDumpBuilder.App/UUDumpBuilder.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/UUDumpBuilder.Core.Tests/UUDumpBuilder.Core.Tests.csproj" />
+  </Folder>
+</Solution>

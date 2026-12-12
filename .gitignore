@@ -1,0 +1,21 @@
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+publish/
+artifacts/
+
+## Rider / VS Code
+.idea/
+.vscode/
+
+## Build-Arbeitsordner und große Dateien
+UUPs/
+*.iso
+*.esd
+*.wim
+*.swm
+*.log

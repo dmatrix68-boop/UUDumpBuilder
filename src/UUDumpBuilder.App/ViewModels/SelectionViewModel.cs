@@ -1,0 +1,298 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using UUDumpBuilder.Core.Api;
+using UUDumpBuilder.Core.Config;
+using UUDumpBuilder.Core.Editions;
+using UUDumpBuilder.Core.Models;
+
+namespace UUDumpBuilder.App.ViewModels;
+
+public partial class SelectableItem : ObservableObject
+{
+    public SelectableItem(string code, string displayName, string? requires = null)
+    {
+        Code = code;
+        DisplayName = displayName;
+        Requires = requires;
+    }
+
+    public string Code { get; }
+    public string DisplayName { get; }
+
+    /// <summary>Nur bei virtuellen Editionen: benötigte Basis-Edition.</summary>
+    public string? Requires { get; }
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    [ObservableProperty]
+    private bool _isAvailable = true;
+}
+
+public sealed record ChannelOption(ReleaseChannel Channel, string Name, string Description);
+
+/// <summary>Der Auswahl-Assistent (Schritte 1–4 aus KONZEPT.md, Abschnitt 5.1).</summary>
+public partial class SelectionViewModel : ObservableObject
+{
+    private readonly UupDumpClient _api = new();
+
+    public SelectionViewModel()
+    {
+        _selectedChannel = Channels[0];
+        foreach (var v in VirtualEditions.All)
+        {
+            var item = new SelectableItem(v.Code, v.DisplayName, v.RequiredBase) { IsAvailable = false };
+            item.PropertyChanged += OnVirtualEditionChanged;
+            VirtualEditionItems.Add(item);
+        }
+    }
+
+    // ── Schritt 1: Build ─────────────────────────────────────────────
+    public IReadOnlyList<ChannelOption> Channels { get; } =
+    [
+        new(ReleaseChannel.Retail, "Public Release", "Aktueller Build für normale Nutzer"),
+        new(ReleaseChannel.ReleasePreview, "Release Preview", "Zuverlässige Vorschau der nächsten Version"),
+        new(ReleaseChannel.Beta, "Beta Channel", "Neue Funktionen, für Early Adopter"),
+        new(ReleaseChannel.Dev, "Experimental Channel", "Weniger stabil, für Enthusiasten"),
+        new(ReleaseChannel.Canary, "Future Platforms", "Instabil, Plattformänderungen"),
+    ];
+
+    public IReadOnlyList<string> VersionPresets { get; } =
+    [
+        "Windows 11 26H2", "Windows 11 26H1", "Windows 11 25H2", "Windows 11 24H2", "Windows 11 23H2", "Windows 11 22H2", "Windows 11 21H2",
+        "Windows Server 24H2", "Windows Server 23H2", "Windows Server 22H2", "Windows Server 21H2",
+        "Windows 10 22H2", "Windows 10 21H2", "Windows 10 1809",
+    ];
+
+    [ObservableProperty]
+    private ChannelOption? _selectedChannel;
+
+    [ObservableProperty]
+    private bool _isArm64;
+
+    [ObservableProperty]
+    private string _searchText = "";
+
+    public ObservableCollection<BuildInfo> Builds { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    private BuildInfo? _selectedBuild;
+
+    // ── Schritt 2: Sprache ───────────────────────────────────────────
+    public ObservableCollection<LanguageInfo> Languages { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    private LanguageInfo? _selectedLanguage;
+
+    // ── Schritt 3: Editionen ─────────────────────────────────────────
+    public ObservableCollection<SelectableItem> EditionItems { get; } = [];
+    public ObservableCollection<SelectableItem> VirtualEditionItems { get; } = [];
+
+    // ── Schritt 4: Optionen ──────────────────────────────────────────
+    public ConvertOptions Options { get; } = new();
+
+    public IReadOnlyList<AppsLevel> AppsLevels { get; } = Enum.GetValues<AppsLevel>();
+
+    // ── Status / Zusammenfassung ─────────────────────────────────────
+    [ObservableProperty]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    private string? _statusMessage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    private UupFileSet? _fileSet;
+
+    public string Summary
+    {
+        get
+        {
+            var editions = EditionItems.Where(e => e.IsSelected).Select(e => e.DisplayName)
+                .Concat(VirtualEditionItems.Where(e => e.IsSelected).Select(e => e.DisplayName))
+                .ToList();
+            var size = FileSet is { } fs ? $"{fs.TotalSize / 1073741824.0:N2} GiB ({fs.Files.Count} Dateien)" : "– (Dateiliste noch nicht abgefragt)";
+            return $"Build:     {SelectedBuild?.Title ?? "–"}\n" +
+                   $"Sprache:   {SelectedLanguage?.DisplayName ?? "–"}\n" +
+                   $"Editionen: {(editions.Count > 0 ? string.Join(", ", editions) : "–")}\n" +
+                   $"Download:  {size}\n" +
+                   $"Format:    {(Options.Wim2Esd ? "ESD (wimlib, solid)" : "WIM")}";
+        }
+    }
+
+    [RelayCommand]
+    private Task FetchLatestAsync() => RunBusy(async () =>
+    {
+        var channel = SelectedChannel?.Channel ?? ReleaseChannel.Retail;
+        var builds = await _api.FetchLatestAsync(channel, IsArm64 ? Architecture.Arm64 : Architecture.Amd64);
+        Builds.Clear();
+        foreach (var b in builds)
+        {
+            Builds.Add(b);
+        }
+
+        SelectedBuild = Builds.FirstOrDefault();
+        StatusMessage = SelectedBuild is null
+            ? $"Kein {channel.DisplayName()}-Build gefunden."
+            : $"Neuester {channel.DisplayName()}-Build: {SelectedBuild.Title}";
+    });
+
+    [RelayCommand]
+    private Task SearchAsync() => RunBusy(async () =>
+    {
+        var arch = IsArm64 ? "arm64" : "amd64";
+        var builds = await _api.ListBuildsAsync(SearchText);
+        Builds.Clear();
+        foreach (var b in builds.Where(b => string.IsNullOrEmpty(b.Arch) || b.Arch.Equals(arch, StringComparison.OrdinalIgnoreCase)).Take(200))
+        {
+            Builds.Add(b);
+        }
+
+        StatusMessage = $"{Builds.Count} Builds gefunden.";
+    });
+
+    [RelayCommand]
+    private void UsePreset(string preset) => SearchText = preset;
+
+    [RelayCommand]
+    private Task RefreshFileListAsync() => RunBusy(async () =>
+    {
+        if (SelectedBuild is null || SelectedLanguage is null)
+        {
+            StatusMessage = "Bitte zuerst Build und Sprache wählen.";
+            return;
+        }
+
+        var editions = SelectedBaseEditionCodes();
+        if (editions.Count == 0)
+        {
+            StatusMessage = "Bitte mindestens eine Edition wählen.";
+            return;
+        }
+
+        FileSet = await _api.GetFilesAsync(SelectedBuild.Uuid, SelectedLanguage.Code, editions);
+        StatusMessage = "Dateiliste aktualisiert.";
+    });
+
+    public IReadOnlyList<string> SelectedBaseEditionCodes() =>
+        EditionItems.Where(e => e.IsSelected).Select(e => e.Code).ToList();
+
+    /// <summary>Überträgt die Auswahl der virtuellen Editionen in die Converter-Optionen.</summary>
+    public ConvertOptions BuildOptions()
+    {
+        Options.VirtualEditions = VirtualEditionItems.Where(v => v.IsSelected).Select(v => v.Code).ToList();
+        Options.CreateVirtualEditions = Options.VirtualEditions.Count > 0;
+        return Options;
+    }
+
+    partial void OnSelectedBuildChanged(BuildInfo? value)
+    {
+        Languages.Clear();
+        EditionItems.Clear();
+        FileSet = null;
+        if (value is not null)
+        {
+            _ = RunBusy(async () =>
+            {
+                foreach (var l in await _api.ListLanguagesAsync(value.Uuid))
+                {
+                    Languages.Add(l);
+                }
+
+                SelectedLanguage = Languages.FirstOrDefault(l => l.Code == "de-de") ?? Languages.FirstOrDefault();
+            });
+        }
+    }
+
+    partial void OnSelectedLanguageChanged(LanguageInfo? value)
+    {
+        foreach (var e in EditionItems)
+        {
+            e.PropertyChanged -= OnEditionChanged;
+        }
+
+        EditionItems.Clear();
+        FileSet = null;
+        if (value is null || SelectedBuild is null)
+        {
+            UpdateVirtualAvailability();
+            return;
+        }
+
+        _ = RunBusy(async () =>
+        {
+            foreach (var e in await _api.ListEditionsAsync(SelectedBuild.Uuid, value.Code))
+            {
+                var item = new SelectableItem(e.Code, e.DisplayName) { IsSelected = e.Code is "PROFESSIONAL" };
+                item.PropertyChanged += OnEditionChanged;
+                EditionItems.Add(item);
+            }
+
+            UpdateVirtualAvailability();
+            OnPropertyChanged(nameof(Summary));
+        });
+    }
+
+    private void OnEditionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SelectableItem.IsSelected))
+        {
+            FileSet = null;
+            OnPropertyChanged(nameof(Summary));
+        }
+    }
+
+    /// <summary>Wählt eine virtuelle Edition, wird die nötige Basis-Edition automatisch mitgewählt.</summary>
+    private void OnVirtualEditionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(SelectableItem.IsSelected) || sender is not SelectableItem v)
+        {
+            return;
+        }
+
+        if (v.IsSelected)
+        {
+            var baseItem = EditionItems.FirstOrDefault(x => x.Code.Equals(v.Requires, StringComparison.OrdinalIgnoreCase));
+            if (baseItem is not null)
+            {
+                baseItem.IsSelected = true;
+            }
+        }
+
+        OnPropertyChanged(nameof(Summary));
+    }
+
+    private void UpdateVirtualAvailability()
+    {
+        var available = EditionItems.Select(e => e.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var v in VirtualEditionItems)
+        {
+            v.IsAvailable = v.Requires is not null && available.Contains(v.Requires);
+            if (!v.IsAvailable)
+            {
+                v.IsSelected = false;
+            }
+        }
+    }
+
+    private async Task RunBusy(Func<Task> action)
+    {
+        IsBusy = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Fehler: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

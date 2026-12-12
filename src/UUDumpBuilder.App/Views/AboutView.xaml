@@ -1,0 +1,110 @@
+<UserControl x:Class="UUDumpBuilder.App.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.Resources>
+        <Style x:Key="LinkStyle" TargetType="ui:HyperlinkButton" BasedOn="{StaticResource {x:Type ui:HyperlinkButton}}">
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style x:Key="Secondary" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Über UUDumpBuilder" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+        <TabControl Grid.Row="1">
+            <!-- Über -->
+            <TabItem Header="Über">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,16,16">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Border Width="72" Height="72" CornerRadius="16" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="40" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center" Margin="16,0,0,0">
+                                <TextBlock Text="UUDumpBuilder" FontSize="28" FontWeight="SemiBold" />
+                                <TextBlock Text="von Dirk Müller" FontWeight="SemiBold" Style="{StaticResource Secondary}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="UUDumpBuilder baut Windows-ISOs aus UUP-Dateien, die direkt von den Windows-Update-Servern stammen. Build, Sprache, Editionen und Inhalt werden in einem Assistenten gewählt; der Build läuft mit Schrittanzeige, Restzeit und Livelog. Das ESD wird mit wimlib auf allen CPU-Kernen komprimiert." />
+                        <TextBlock x:Name="VersionText" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                        <ui:InfoBar IsOpen="True" IsClosable="False" Severity="Warning" Margin="0,0,0,16"
+                                    Title="Haftungsausschluss"
+                                    Message="Privates Projekt ohne Gewähr. Die Windows-Dateien stammen von Microsoft und unterliegen deren Lizenzbedingungen; für die Aktivierung ist eine gültige Lizenz nötig. UUDumpBuilder ist kein Projekt von UUP dump oder Microsoft." />
+
+                        <TextBlock Text="Nützliche Links" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="UUDumpBuilder auf GitHub" NavigateUri="https://github.com/dmatrix68-boop/UUDumpBuilder" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="Downloads (Releases)" NavigateUri="https://github.com/dmatrix68-boop/UUDumpBuilder/releases" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="Ein Problem melden oder eine Funktion vorschlagen" NavigateUri="https://github.com/dmatrix68-boop/UUDumpBuilder/issues/new" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="UUP dump (Datenquelle)" NavigateUri="https://uupdump.net/" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="Dirk Müller auf GitHub" NavigateUri="https://github.com/dmatrix68-boop" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Lizenzen -->
+            <TabItem Header="Lizenzen">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,16,16">
+                        <TextBlock Text="UUDumpBuilder steht unter der Apache License 2.0." TextWrapping="Wrap" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="Apache License 2.0" NavigateUri="https://github.com/dmatrix68-boop/UUDumpBuilder/blob/main/LICENSE" Margin="0,0,0,12" />
+
+                        <TextBlock Text="Drittanbieter" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <ItemsControl x:Name="ThirdParty">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="230" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding License}" VerticalAlignment="Center" />
+                                        <ui:HyperlinkButton Grid.Column="2" Style="{StaticResource LinkStyle}"
+                                                            Content="{Binding LinkText}" NavigateUri="{Binding Url}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Secondary}" FontSize="12" Margin="0,12,0,0"
+                                   Text="aria2 und der uup-converter werden nicht mitgeliefert, sondern beim Build von uupdump.net geladen und als eigene Programme aufgerufen; es gelten deren Lizenzen. wimlib wird als Bibliothek (libwim-15.dll) dynamisch eingebunden." />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Mitwirkende -->
+            <TabItem Header="Mitwirkende">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,16,16">
+                        <TextBlock Text="Dirk Müller" FontWeight="SemiBold" />
+                        <TextBlock Text="Idee, Konzept und Tests" Style="{StaticResource Secondary}" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="github.com/dmatrix68-boop" NavigateUri="https://github.com/dmatrix68-boop" Margin="0,0,0,12" />
+
+                        <TextBlock Text="Claude Code (Anthropic)" FontWeight="SemiBold" />
+                        <TextBlock Text="Programmierung, entwickelt mit Claude Code" Style="{StaticResource Secondary}" Margin="0,0,0,12" />
+
+                        <TextBlock Text="UUP dump" FontWeight="SemiBold" />
+                        <TextBlock Text="API, Converter und Datenbank, auf denen UUDumpBuilder aufbaut" Style="{StaticResource Secondary}" />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="git.uupdump.net/uup-dump" NavigateUri="https://git.uupdump.net/uup-dump" Margin="0,0,0,12" />
+
+                        <TextBlock TextWrapping="Wrap" Text="Verwandtes Projekt: Win-ProfileKit, dessen Profile künftig direkt ins ISO eingebunden werden sollen." />
+                        <ui:HyperlinkButton Style="{StaticResource LinkStyle}" Content="Win-ProfileKit" NavigateUri="https://github.com/dmatrix68-boop/Win-ProfileKit" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

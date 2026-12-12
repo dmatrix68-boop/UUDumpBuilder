@@ -1,0 +1,204 @@
+<UserControl x:Class="UUDumpBuilder.App.Views.SelectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="360" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+            <StackPanel>
+
+                <!-- Schritt 1: Build -->
+                <ui:Card Margin="0,0,0,12" Padding="16">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 1" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Build wählen" />
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Description}" FontSize="11"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <ui:ToggleSwitch Grid.Column="1" Margin="12,0" IsChecked="{Binding IsArm64}"
+                                             OffContent="x64" OnContent="arm64" />
+                            <ui:Button Grid.Column="2" Appearance="Primary" Icon="{ui:SymbolIcon ArrowSync24}"
+                                       Content="Neuesten Build holen" Command="{Binding FetchLatestCommand}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBox Grid.Column="0" PlaceholderText="Builds suchen, z. B. 26300 oder „Windows 11 24H2“ …"
+                                        Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                        Icon="{ui:SymbolIcon Search24}" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Content="Suchen" Command="{Binding SearchCommand}" IsDefault="True" />
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding VersionPresets}" Margin="0,0,0,8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ui:Button Content="{Binding}" Margin="0,0,6,6" Padding="10,4" FontSize="12"
+                                               Command="{Binding DataContext.UsePresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                               CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ListBox ItemsSource="{Binding Builds}" SelectedItem="{Binding SelectedBuild}" Height="220">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                            <Run Text="{Binding Build, Mode=OneWay}" /> · <Run Text="{Binding Arch, Mode=OneWay}" /> · <Run Text="{Binding Created, Mode=OneWay, StringFormat=d}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- Schritt 2: Sprache -->
+                <ui:Card Margin="0,0,0,12" Padding="16">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 2" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Sprache" />
+                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
+                                  DisplayMemberPath="DisplayName" />
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- Schritt 3: Editionen -->
+                <ui:Card Margin="0,0,0,12" Padding="16">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 3" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Editionen" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Basis-Editionen" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <ItemsControl ItemsSource="{Binding EditionItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding IsSelected}" Margin="0,2" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                                <TextBlock Text="Zusätzliche Editionen (werden aus der Basis erzeugt)" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <ItemsControl ItemsSource="{Binding VirtualEditionItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2">
+                                                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="11"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="{Binding Requires, StringFormat=benötigt {0}}" />
+                                                <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding IsSelected}"
+                                                          IsEnabled="{Binding IsAvailable}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- Schritt 4: Optionen -->
+                <ui:Card Margin="0,0,0,12" Padding="16">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 4" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Inhalt &amp; Konvertierung" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Konvertierung" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <CheckBox Content="Updates einbeziehen" IsChecked="{Binding Options.AddUpdates}" ToolTip="Verlängert die Build-Zeit deutlich" />
+                                <CheckBox Content="Komponentenbereinigung (ResetBase)" IsChecked="{Binding Options.ResetBase}" ToolTip="Sehr zeitintensiv" />
+                                <CheckBox Content="Bereinigung (Cleanup)" IsChecked="{Binding Options.Cleanup}" />
+                                <CheckBox Content=".NET Framework 3.5 integrieren" IsChecked="{Binding Options.NetFx3}" />
+                                <CheckBox Content="ESD (solid, wimlib)" IsChecked="{Binding Options.Wim2Esd}" />
+                                <CheckBox Content="ESD auch für Zusatz-Editionen" IsChecked="{Binding Options.VirtualWim2Esd}" />
+                                <CheckBox Content="Aufteilen (SWM, FAT32-Sticks)" IsChecked="{Binding Options.Wim2Swm}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Margin="12,0">
+                                <TextBlock Text="Inhalt" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <CheckBox Content="WinRE weglassen" IsChecked="{Binding Options.SkipWinRE}" />
+                                <CheckBox Content="LCU auch in WinRE" IsChecked="{Binding Options.LcuWinRE}" />
+                                <CheckBox Content="Edge weglassen" IsChecked="{Binding Options.SkipEdge}" />
+                                <CheckBox Content="Store-Apps weglassen" IsChecked="{Binding Options.SkipApps}" />
+                                <DockPanel Margin="0,4">
+                                    <TextBlock Text="Apps-Umfang" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <ComboBox ItemsSource="{Binding AppsLevels}" SelectedItem="{Binding Options.AppsLevel}" />
+                                </DockPanel>
+                                <CheckBox Content="Eigene App-Liste" IsChecked="{Binding Options.UseCustomAppList}" />
+                                <CheckBox Content="Treiber integrieren" IsChecked="{Binding Options.AddDrivers}" />
+                                <ui:TextBox PlaceholderText="Treiber-Ordner" Text="{Binding Options.DriverSource}" Margin="0,4,0,0" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Ausgabe" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <CheckBox Content="Boot-Dateien aktualisieren" IsChecked="{Binding Options.UpdateBootFiles}" />
+                                <CheckBox Content="Kein ISO (nur Image)" IsChecked="{Binding Options.SkipIso}" />
+                                <CheckBox Content="DISM für Zusatz-Editionen" IsChecked="{Binding Options.VirtualUseDism}" />
+                                <CheckBox Content="Quell-Editionen löschen" IsChecked="{Binding Options.VirtualDeleteSource}" />
+                                <CheckBox Content="Quell-Editionen behalten" IsChecked="{Binding Options.VirtualPreserve}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </ui:Card>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Zusammenfassung -->
+        <ui:Card Grid.Column="1" VerticalAlignment="Top" Padding="16">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Zusammenfassung" />
+                <TextBlock Text="{Binding Summary}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                           TextWrapping="Wrap" Margin="0,0,0,12" />
+                <ui:Button Content="Dateiliste &amp; Größe abfragen" Icon="{ui:SymbolIcon DocumentSearch24}"
+                           Command="{Binding RefreshFileListCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                <ui:Button Content="Build starten" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
+                           HorizontalAlignment="Stretch" IsEnabled="False"
+                           ToolTip="Folgt, sobald der Download-Schritt (aria2) fertig ist. Zum Ansehen der Oberfläche: Build → Demo-Lauf." />
+                <ui:ProgressRing IsIndeterminate="True" Width="28" Height="28" Margin="0,12,0,0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </ui:Card>
+    </Grid>
+</UserControl>
