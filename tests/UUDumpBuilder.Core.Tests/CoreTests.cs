@@ -299,3 +299,115 @@ public class PipelineTests
         Assert.Contains(sink.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("kaputt"));
     }
 }
+
+public class SandboxTests
+{
+    private sealed class NullSink : ILogSink
+    {
+        public void Write(LogEntry entry) { }
+    }
+
+    [Fact]
+    public void Wsb_bindet_App_Ausgabe_und_dotnet_ein_und_startet_die_App()
+    {
+        var xml = Sandbox.WindowsSandbox.CreateConfiguration(new Sandbox.SandboxSettings
+        {
+            AppDirectory = @"C:\Tools\UUDumpBuilder\bin\",
+            OutputDirectory = @"C:\UUDumpBuilder\29716_amd64_de-de",
+            DotnetRoot = @"C:\Program Files\dotnet",
+        }, "UUDumpBuilder.exe");
+        var doc = System.Xml.Linq.XDocument.Parse(xml);
+        var root = doc.Root!;
+
+        Assert.Equal("25000", root.Element("MemoryInMB")!.Value);
+        Assert.Equal("Disable", root.Element("vGPU")!.Value);
+        Assert.Equal("Default", root.Element("Networking")!.Value);
+        var maps = root.Element("MappedFolders")!.Elements("MappedFolder")
+            .Select(m => (Host: m.Element("HostFolder")!.Value, Box: m.Element("SandboxFolder")!.Value, Ro: m.Element("ReadOnly")!.Value))
+            .ToList();
+        Assert.Contains((@"C:\Tools\UUDumpBuilder\bin", @"C:\UUDumpBuilder\App", "true"), maps);
+        Assert.Contains((@"C:\UUDumpBuilder\29716_amd64_de-de", @"C:\UUDumpBuilder\Ausgabe", "false"), maps);
+        Assert.Contains((@"C:\Program Files\dotnet", @"C:\Program Files\dotnet", "true"), maps);
+        Assert.Equal("\"C:\\UUDumpBuilder\\App\\UUDumpBuilder.exe\" --sandbox-state \"C:\\UUDumpBuilder\\Ausgabe\\sandbox-state.json\"",
+            root.Element("LogonCommand")!.Element("Command")!.Value);
+    }
+
+    [Fact]
+    public void Ohne_dotnet_Pfad_keine_dotnet_Einbindung()
+    {
+        var xml = Sandbox.WindowsSandbox.CreateConfiguration(new Sandbox.SandboxSettings
+        {
+            AppDirectory = @"C:\App", OutputDirectory = @"C:\Out", MemoryMb = 16000,
+        }, "UUDumpBuilder.exe");
+        Assert.DoesNotContain("dotnet", xml);
+        Assert.Contains("<MemoryInMB>16000</MemoryInMB>", xml);
+    }
+
+    [Theory]
+    [InlineData(@"C:\UUDumpBuilder\29716.1013_amd64_de-de", @"C:\UUDumpBuilder")]
+    [InlineData(@"D:\Builds", @"D:\Builds")]
+    [InlineData(@"C:\UUDumpBuilder", @"C:\UUDumpBuilder")]
+    public void Ausnahme_gilt_fuer_den_obersten_Ordner(string work, string expected) =>
+        Assert.Equal(expected, Sandbox.DefenderStatus.SuggestedExclusion(work));
+
+    [Fact]
+    public void Defender_Pruefung_der_Ausnahmen()
+    {
+        var work = @"C:\UUDumpBuilder\29716_amd64_de-de";
+        Assert.False(new Sandbox.DefenderInfo(false, null).Scans(work));
+        Assert.Null(new Sandbox.DefenderInfo(true, null).Scans(work));
+        Assert.True(new Sandbox.DefenderInfo(true, [@"D:\Other"]).Scans(work));
+        Assert.False(new Sandbox.DefenderInfo(true, [@"C:\UUDumpBuilder\"]).Scans(work));
+        Assert.True(new Sandbox.DefenderInfo(true, [@"C:\UUDump"]).Scans(work));
+        Assert.Equal("Add-MpPreference -ExclusionPath \"C:\\UUDumpBuilder\"", Sandbox.DefenderStatus.ExclusionCommand(@"C:\UUDumpBuilder"));
+    }
+
+    [Fact]
+    public async Task ISO_wird_in_den_Ausgabeordner_kopiert()
+    {
+        var work = Directory.CreateTempSubdirectory("uudb-work").FullName;
+        var output = Path.Combine(Path.GetTempPath(), "uudb-out-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await File.WriteAllBytesAsync(Path.Combine(work, "TEST.ISO"), new byte[3_000_000]);
+            var progress = new List<StepProgress>();
+            await new CopyIsoStep(output, @"C:\Host\Out").RunAsync(
+                new BuildContext(work, new NullSink()), new Progress<StepProgress>(progress.Add), CancellationToken.None);
+
+            Assert.Equal(3_000_000, new FileInfo(Path.Combine(output, "TEST.ISO")).Length);
+            Assert.False(File.Exists(Path.Combine(output, "TEST.ISO.part")));
+        }
+        finally
+        {
+            Directory.Delete(work, true);
+            if (Directory.Exists(output)) Directory.Delete(output, true);
+        }
+    }
+
+    [Fact]
+    public async Task Ohne_ISO_schlaegt_das_Kopieren_fehl()
+    {
+        var work = Directory.CreateTempSubdirectory("uudb-work").FullName;
+        try
+        {
+            await Assert.ThrowsAsync<FileNotFoundException>(() => new CopyIsoStep(Path.Combine(work, "out")).RunAsync(
+                new BuildContext(work, new NullSink()), new Progress<StepProgress>(), CancellationToken.None));
+        }
+        finally
+        {
+            Directory.Delete(work, true);
+        }
+    }
+
+    [Fact]
+    public void Plan_haengt_Kopierschritt_nur_mit_Ausgabeordner_an()
+    {
+        var build = new Models.BuildInfo("uuid", "Windows 11", "29716.1013", "amd64", null);
+        var api = new UupDumpClient();
+        var basis = new BuildRequest(build, "de-de", ["professional"], new ConvertOptions(), @"C:\W", false);
+
+        Assert.DoesNotContain(BuildPlan.Create(basis, api), s => s is CopyIsoStep);
+        Assert.Contains(BuildPlan.Create(basis with { OutputDirectory = @"C:\Out" }, api), s => s is CopyIsoStep);
+        Assert.DoesNotContain(BuildPlan.Create(basis with { OutputDirectory = @"C:\Out", DownloadOnly = true }, api), s => s is CopyIsoStep);
+    }
+}

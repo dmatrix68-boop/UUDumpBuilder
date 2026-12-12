@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -10,7 +10,7 @@ using UUDumpBuilder.Core.Pipeline;
 namespace UUDumpBuilder.App.Services;
 
 /// <summary>Die Auswahl des Assistenten, damit sie einen Neustart übersteht.</summary>
-public sealed class SelectionState
+public sealed record SelectionState
 {
     public required BuildInfo Build { get; init; }
     public string? Language { get; init; }
@@ -23,6 +23,12 @@ public sealed class SelectionState
 
     /// <summary>Nach dem Neustart den Build sofort starten.</summary>
     public bool AutoStartBuild { get; init; }
+
+    /// <summary>Wohin das fertige ISO kopiert wird (Build in der Windows-Sandbox), sonst null.</summary>
+    public string? OutputDirectory { get; init; }
+
+    /// <summary>Wie der Ausgabeordner auf dem Host heißt (nur zur Anzeige im Livelog).</summary>
+    public string? OutputDisplayPath { get; init; }
 }
 
 /// <summary>

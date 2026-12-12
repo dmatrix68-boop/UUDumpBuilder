@@ -283,6 +283,32 @@
                           ToolTip="Lädt das UUP-Set nach &lt;Arbeitsordner&gt;\UUPs. Braucht keine Administratorrechte." />
                 <ui:Button Content="Build starten" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
                            HorizontalAlignment="Stretch" Command="{Binding StartBuildCommand}" />
+
+                <!-- Build in der Windows-Sandbox -->
+                <StackPanel Margin="0,8,0,0" Visibility="{Binding CanUseSandbox, Converter={StaticResource BoolToVisibility}}">
+                    <ui:Button Content="In Windows-Sandbox bauen" Icon="{ui:SymbolIcon Box24}"
+                               HorizontalAlignment="Stretch" Command="{Binding StartInSandboxCommand}"
+                               ToolTip="Baut in einer frischen Windows-Sandbox auf deren lokaler Platte (meist deutlich schneller, kein Defender-Scan des Hosts). Nur das fertige ISO wird in den Arbeitsordner kopiert." />
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="130" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Arbeitsspeicher (MB)" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ui:NumberBox Grid.Column="1" Value="{Binding SandboxMemoryMb}" Minimum="4096" Maximum="262144"
+                                      SmallChange="1024" LargeChange="4096" MaxDecimalPlaces="0"
+                                      SpinButtonPlacementMode="Hidden" ClearButtonEnabled="False"
+                                      ToolTip="25000 MB reichen für die ESD-Kompression." />
+                    </Grid>
+                </StackPanel>
+
+                <!-- Hinweis Microsoft Defender -->
+                <ui:InfoBar Title="Defender bremst den Build" Severity="Warning" IsClosable="True" Margin="0,8,0,0"
+                            IsOpen="{Binding ShowDefenderHint, Mode=TwoWay}" Message="{Binding DefenderHintText}" />
+                <ui:Button Content="Ausnahme-Befehl kopieren" Icon="{ui:SymbolIcon Copy24}" Margin="0,4,0,0"
+                           HorizontalAlignment="Stretch" Command="{Binding CopyDefenderCommandCommand}"
+                           Visibility="{Binding ShowDefenderHint, Converter={StaticResource BoolToVisibility}}" />
                 <ui:ProgressRing IsIndeterminate="True" Width="28" Height="28" Margin="0,12,0,0"
                                  Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0"

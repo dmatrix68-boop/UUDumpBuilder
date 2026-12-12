@@ -15,7 +15,11 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         Selection.StartBuildRequested += OnStartBuildRequested;
+        Selection.StartSandboxRequested += OnStartSandboxRequested;
     }
+
+    /// <summary>Läuft die App in der Windows-Sandbox?</summary>
+    public bool IsInSandbox => Core.Sandbox.WindowsSandbox.IsInsideSandbox;
 
     public SelectionViewModel Selection { get; } = new();
     public BuildViewModel Build { get; } = new();
@@ -54,7 +58,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Nach dem Start aufrufen: übernimmt eine beim Neustart übergebene Auswahl und startet ggf. den Build.</summary>
     public async Task RestorePendingAsync()
     {
-        if (AdminRestart.TakePendingState() is not { } state)
+        _ = Selection.CheckDefenderAsync();
+        if ((SandboxBuild.TakeState() ?? AdminRestart.TakePendingState()) is not { } state)
         {
             return;
         }
@@ -107,6 +112,29 @@ public partial class MainViewModel : ObservableObject
         {
             Build.StatusText = $"Fehler: {ex.Message}";
         }
+    }
+
+    private async void OnStartSandboxRequested(object? sender, BuildRequest request)
+    {
+        if (!await ConfirmAsync(
+                "In Windows-Sandbox bauen",
+                $"Die Windows-Sandbox startet mit {Selection.SandboxMemoryMb:N0} MB Arbeitsspeicher. Darin öffnet sich UUDumpBuilder, " +
+                "übernimmt die Auswahl und baut auf der Sandbox-Platte (ohne Defender-Prüfung des Hosts).\n\n" +
+                $"Das fertige ISO wird nach {request.WorkDirectory} kopiert. Die Sandbox danach schließen – alles andere darin wird verworfen.\n\n" +
+                "Hinweis: Es kann immer nur eine Windows-Sandbox gleichzeitig laufen.",
+                "Sandbox starten"))
+        {
+            return;
+        }
+
+        if (Selection.CaptureState(autoStartBuild: true) is not { } state)
+        {
+            return;
+        }
+
+        Selection.StatusMessage = SandboxBuild.TryLaunch(state, request.WorkDirectory, (int)Selection.SandboxMemoryMb, out var error)
+            ? $"Windows-Sandbox wird gestartet – der Build läuft dort, das ISO landet in {request.WorkDirectory}."
+            : error;
     }
 
     private void Restart(bool autoStartBuild)

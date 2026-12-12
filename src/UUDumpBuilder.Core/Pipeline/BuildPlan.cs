@@ -1,4 +1,4 @@
-using System.Security.Principal;
+﻿using System.Security.Principal;
 using UUDumpBuilder.Core.Api;
 using UUDumpBuilder.Core.Config;
 using UUDumpBuilder.Core.Downloads;
@@ -14,7 +14,9 @@ public sealed record BuildRequest(
     IReadOnlyList<string> Editions,
     ConvertOptions Options,
     string WorkDirectory,
-    bool DownloadOnly);
+    bool DownloadOnly,
+    string? OutputDirectory = null,
+    string? OutputDisplayPath = null);
 
 /// <summary>Stellt die Schritte für einen echten Build zusammen.</summary>
 public static class BuildPlan
@@ -35,6 +37,10 @@ public static class BuildPlan
             steps.Add(new PrepareConverterStep());
             steps.Add(new WriteConfigStep(request.Options));
             steps.Add(new ConverterStep(request.Options));
+            if (request.OutputDirectory is { } output && !request.Options.SkipIso)
+            {
+                steps.Add(new CopyIsoStep(output, request.OutputDisplayPath));
+            }
         }
 
         return steps;

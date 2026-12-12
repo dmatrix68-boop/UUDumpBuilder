@@ -28,16 +28,19 @@ Details und Planung: [KONZEPT.md](KONZEPT.md)
 |---|---|
 | Auswahl-Assistent (Build, Sprache, Editionen, Zusatz-Editionen, Optionen) | ✅ an die Live-API angebunden |
 | ConvertConfig.ini aus der Auswahl erzeugen | ✅ |
-| Build-Ansicht: Schritte, Gesamtfortschritt, Restzeit, Livelog (Filter, Debug, Mitscrollen, Kopieren, Speichern) | ✅ |
+| Build-Ansicht: Schritte mit Converter-Phasen, Gesamtfortschritt, Laufzeit, Livelog (Filter, Debug, Mitscrollen, Kopieren, Speichern) | ✅ |
 | Download per aria2 (JSON-RPC, Fortschritt je Datei, SHA-1-Prüfung, Fortsetzen/Cache, Abbrechen) | ✅ getestet mit echtem Set (8,32 GiB, ~50 MiB/s) |
 | Werkzeuge (aria2c, 7zr, uup-converter-wimlib) laden und per SHA-256 prüfen | ✅ aria2c getestet |
 | Automatische Wiederholung bei Rate-Limit der UUP-dump-API | ✅ |
 | Build starten aus der Auswahl, wahlweise „Nur herunterladen“ | ✅ Nur-Download getestet |
 | ESD-Export per wimlib (ManagedWimLib, alle Kerne, exakter Fortschritt) | ✅ Code, noch nicht mit echtem Image getestet |
-| Converter bereitstellen und aufrufen (uup-converter-wimlib) mit Live-Ausgabe | ✅ Code, noch nicht getestet (braucht Administratorrechte) |
+| Converter bereitstellen und aufrufen (uup-converter-wimlib) mit Live-Ausgabe, System-DISM statt ADK | ✅ |
+| Admin-Neustart mit Übernahme der Auswahl | ✅ |
+| Build in der Windows-Sandbox (lokale Sandbox-Platte, ISO wird in den Arbeitsordner kopiert) | ✅ Code, noch nicht per Knopf getestet |
+| Hinweis auf Defender-Echtzeitschutz mit Befehl für eine Ordner-Ausnahme | ✅ |
 | Fensterposition, -größe und Maximiert-Zustand merken (%LOCALAPPDATA%\UUDumpBuilder\window.json) | ✅ |
 | Über-Seite (Über, Lizenzen, Mitwirkende) wie in Win-ProfileKit | ✅ |
-| Kompletter Build bis zum ISO | ⏳ noch nicht durchgelaufen |
+| Kompletter Build bis zum ISO | ✅ 29716.1013 Pro for Workstations in der Windows-Sandbox (Konvertierung 20 min) |
 
 ## Aufbau
 
@@ -61,6 +64,15 @@ Debug-Builds starten ohne Administratorrechte – damit funktionieren Auswahl, D
 Für die Konvertierung zum ISO die App als Administrator starten (Release-Builds fordern das automatisch an).
 
 Der Arbeitsordner (Standard `C:\UUDumpBuilder\<Build>_<Arch>_<Sprache>`) darf keine Leerzeichen enthalten.
+
+### Build in der Windows-Sandbox
+
+„In Windows-Sandbox bauen“ (braucht das Windows-Feature „Windows-Sandbox“) schreibt `UUDumpBuilder-Sandbox.wsb`
+und `sandbox-state.json` in den Arbeitsordner und startet die Sandbox (Standard 25000 MB RAM, genug für die
+ESD-Kompression). Eingebunden werden der Programmordner und die .NET-Installation des Hosts (schreibgeschützt)
+sowie der Arbeitsordner als `C:\UUDumpBuilder\Ausgabe`. In der Sandbox startet UUDumpBuilder automatisch, baut
+auf der lokalen Sandbox-Platte unter `C:\UUDumpBuilder\Build` – ohne die Defender-Prüfung des Hosts meist deutlich
+schneller – und kopiert am Ende nur das ISO in den Arbeitsordner zurück.
 Werkzeuge landen in `%LOCALAPPDATA%\UUDumpBuilder\tools`.
 
 Online-Test gegen das echte UUP dump und aria2 (lädt drei kleine Dateien):

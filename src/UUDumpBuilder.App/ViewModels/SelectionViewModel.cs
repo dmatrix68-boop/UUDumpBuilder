@@ -10,6 +10,8 @@ using UUDumpBuilder.Core.Pipeline;
 using Architecture = UUDumpBuilder.Core.Models.Architecture;
 using UUDumpBuilder.App.Services;
 using System.IO;
+using System.Windows;
+using UUDumpBuilder.Core.Sandbox;
 
 namespace UUDumpBuilder.App.ViewModels;
 
@@ -233,29 +235,119 @@ public partial class SelectionViewModel : ObservableObject
     /// <summary>Wird ausgelöst, wenn ein gültiger Build gestartet werden soll.</summary>
     public event EventHandler<BuildRequest>? StartBuildRequested;
 
+    /// <summary>Wird ausgelöst, wenn der Build in der Windows-Sandbox laufen soll.</summary>
+    public event EventHandler<BuildRequest>? StartSandboxRequested;
+
+    /// <summary>Ordner, in den das ISO am Ende kopiert wird (nur beim Build in der Sandbox gesetzt).</summary>
+    public string? OutputDirectory { get; private set; }
+    private string? _outputDisplayPath;
+
     [RelayCommand]
     private void StartBuild()
+    {
+        if (TryCreateRequest() is { } request)
+        {
+            StartBuildRequested?.Invoke(this, request);
+        }
+    }
+
+    [RelayCommand]
+    private void StartInSandbox()
+    {
+        if (TryCreateRequest() is { } request)
+        {
+            StartSandboxRequested?.Invoke(this, request with { DownloadOnly = false });
+        }
+    }
+
+    private BuildRequest? TryCreateRequest()
     {
         if (SelectedBuild is null || SelectedLanguage is null)
         {
             StatusMessage = "Bitte zuerst Build und Sprache wählen.";
-            return;
+            return null;
         }
 
         var editions = SelectedBaseEditionCodes();
         if (editions.Count == 0)
         {
             StatusMessage = "Bitte mindestens eine Edition wählen.";
-            return;
+            return null;
         }
 
         if (BuildPlan.ValidateWorkDirectory(WorkDirectory) is { } error)
         {
             StatusMessage = error;
+            return null;
+        }
+
+        return new BuildRequest(SelectedBuild, SelectedLanguage.Code, editions, BuildOptions(), WorkDirectory, DownloadOnly,
+            OutputDirectory, _outputDisplayPath);
+    }
+
+    // ── Windows-Sandbox ─────────────────────────────────────────────
+    /// <summary>Button „In Windows-Sandbox bauen“ anzeigen (Sandbox installiert, App läuft nicht schon darin).</summary>
+    public bool CanUseSandbox { get; } = WindowsSandbox.IsAvailable && !WindowsSandbox.IsInsideSandbox;
+
+    /// <summary>Arbeitsspeicher der Sandbox in MB (Standard 25000 – genug für die ESD-Kompression).</summary>
+    [ObservableProperty]
+    private double _sandboxMemoryMb = WindowsSandbox.DefaultMemoryMb;
+
+    // ── Microsoft Defender ──────────────────────────────────────────
+    private DefenderInfo? _defender;
+
+    /// <summary>Hinweis anzeigen, dass der Echtzeitschutz den Arbeitsordner scannt.</summary>
+    [ObservableProperty]
+    private bool _showDefenderHint;
+
+    [ObservableProperty]
+    private string _defenderHintText = "";
+
+    /// <summary>Defender-Zustand im Hintergrund lesen (WMI kann eine Sekunde dauern).</summary>
+    public async Task CheckDefenderAsync()
+    {
+        if (WindowsSandbox.IsInsideSandbox)
+        {
             return;
         }
 
-        StartBuildRequested?.Invoke(this, new BuildRequest(SelectedBuild, SelectedLanguage.Code, editions, BuildOptions(), WorkDirectory, DownloadOnly));
+        _defender = await Task.Run(DefenderStatus.Query);
+        UpdateDefenderHint();
+    }
+
+    partial void OnWorkDirectoryChanged(string value) => UpdateDefenderHint();
+
+    private void UpdateDefenderHint()
+    {
+        if (_defender is null || BuildPlan.ValidateWorkDirectory(WorkDirectory) is not null)
+        {
+            ShowDefenderHint = false;
+            return;
+        }
+
+        var scans = _defender.Scans(WorkDirectory);
+        var folder = DefenderStatus.SuggestedExclusion(WorkDirectory);
+        ShowDefenderHint = scans != false;
+        DefenderHintText = (scans == true
+                               ? $"Der Echtzeitschutz prüft jede Datei in {folder}."
+                               : $"Echtzeitschutz aktiv – ob {folder} ausgenommen ist, lässt sich ohne Adminrechte nicht prüfen.")
+                           + " Eine Ausnahme kann den Build deutlich beschleunigen; Dateien darin werden dann nicht mehr gescannt. "
+                           + "Befehl in einer PowerShell als Administrator ausführen – oder in der Sandbox bauen.";
+    }
+
+    [RelayCommand]
+    private void CopyDefenderCommand()
+    {
+        var command = DefenderStatus.ExclusionCommand(DefenderStatus.SuggestedExclusion(WorkDirectory));
+        try
+        {
+            Clipboard.SetText(command);
+            StatusMessage = $"Kopiert: {command}";
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            StatusMessage = $"Zwischenablage belegt – Befehl: {command}";
+        }
     }
 
     private void SuggestWorkDirectory()
@@ -286,6 +378,8 @@ public partial class SelectionViewModel : ObservableObject
         DownloadOnly = DownloadOnly,
         IsArm64 = IsArm64,
         AutoStartBuild = autoStartBuild,
+        OutputDirectory = OutputDirectory,
+        OutputDisplayPath = _outputDisplayPath,
     };
 
     /// <summary>
@@ -329,6 +423,8 @@ public partial class SelectionViewModel : ObservableObject
 
         WorkDirectory = state.WorkDirectory;
         DownloadOnly = state.DownloadOnly;
+        OutputDirectory = state.OutputDirectory;
+        _outputDisplayPath = state.OutputDisplayPath;
         _restore = null;
         _restoreDone?.TrySetResult();
     }
