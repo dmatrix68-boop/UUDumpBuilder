@@ -6,6 +6,18 @@ Datenquelle ist die öffentliche API von [UUP dump](https://uupdump.net/) ([Quel
 
 Details und Planung: [KONZEPT.md](KONZEPT.md)
 
+## Download
+
+Fertige Pakete unter [Releases](https://github.com/dmatrix68-boop/UUDumpBuilder/releases):
+
+| Datei | Inhalt |
+|---|---|
+| `UUDumpBuilder-<Version>-win-x64.zip` | **Empfohlen.** Self-contained – keine .NET-Installation nötig. |
+| `UUDumpBuilder-<Version>-win-x64-light.zip` | Deutlich kleiner, nutzt die installierte .NET 10 Desktop Runtime. |
+| `SHA256SUMS.txt` | Prüfsummen |
+
+ZIP entpacken, `UUDumpBuilder.exe` starten – keine Installation. Das Programm fordert Administratorrechte an.
+
 ## Screenshots
 
 **Auswahl** – Architektur, neuester Build eines Kanals oder alle Builds einer Version (hier 26H2 Experimental → 26340), dann Sprache, Editionen und Optionen:
@@ -59,6 +71,14 @@ dotnet build UUDumpBuilder.slnx
 dotnet test UUDumpBuilder.slnx
 dotnet run --project src/UUDumpBuilder.App
 ```
+
+Release-Pakete wie auf GitHub lokal bauen (Version aus dem letzten Git-Tag `vX.Y.Z`, Ergebnis in `artifacts\release\dist`):
+
+```powershell
+pwsh tools\build-release.ps1 -SkipGuiTest
+```
+
+Ein Release entsteht durch das Pushen eines Tags `vX.Y.Z` (Workflow `.github/workflows/release.yml`, Vorlage: Win-ProfileKit).
 
 Debug-Builds starten ohne Administratorrechte – damit funktionieren Auswahl, Demo-Lauf und „Nur herunterladen“.
 Für die Konvertierung zum ISO die App als Administrator starten (Release-Builds fordern das automatisch an).

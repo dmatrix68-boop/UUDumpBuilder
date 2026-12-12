@@ -1,0 +1,65 @@
+name: release
+
+# Baut die Release-Pakete und veröffentlicht sie als GitHub-Release (Vorlage: Win-ProfileKit).
+# Auslösen: Tag vX.Y.Z pushen oder manuell mit Tag (wird dann am aktuellen Commit angelegt).
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag, z. B. v1.0.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version aus Tag
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') { throw "Tag '$env:TAG' hat nicht das Format vX.Y.Z" }
+          "VERSION=$($Matches[1])" >> $env:GITHUB_ENV
+
+      # Bauen, testen und packen – dasselbe Skript wie lokal (tools/build-release.ps1): Unit-Tests,
+      # self-contained und Light-Paket, Paket-Inhalt, Starttests der Oberfläche, ZIPs und SHA256SUMS.txt in dist/.
+      - name: Build, test and package
+        shell: pwsh
+        run: ./tools/build-release.ps1 -Version $env:VERSION -OutDir .
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = $env:VERSION
+          @"
+          ## Downloads
+
+          | Datei | Inhalt |
+          |---|---|
+          | ``UUDumpBuilder-$v-win-x64.zip`` | **Empfohlen.** Self-contained – keine .NET-Installation nötig. |
+          | ``UUDumpBuilder-$v-win-x64-light.zip`` | **Light** – deutlich kleiner, nutzt die installierte **.NET 10 Desktop Runtime** (fehlt sie, weist Windows beim Start mit Download-Link darauf hin). |
+          | ``SHA256SUMS.txt`` | Prüfsummen |
+
+          Windows 10/11 x64. ZIP entpacken (Pfad ohne Leerzeichen empfohlen), ``UUDumpBuilder.exe`` starten – keine Installation.
+          Das Programm fordert Administratorrechte an (DISM und Mount brauchen sie). Für „In Windows-Sandbox bauen“ muss das
+          Windows-Feature „Windows-Sandbox“ aktiviert sein.
+
+          "@ | Set-Content notes.md -Encoding utf8
+          $ghArgs = @('release', 'create', $env:TAG) + (Get-ChildItem dist).FullName +
+            @('--title', "UUDumpBuilder $v", '--notes-file', 'notes.md', '--generate-notes', '--target', $env:GITHUB_SHA)
+          if ($v.Contains('-')) { $ghArgs += '--prerelease' }
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create: Exitcode $LASTEXITCODE" }

@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <!-- Version: Der Release-Workflow übergibt -p:Version=<Tag>; sonst liest Directory.Build.targets den letzten
+         Git-Tag vX.Y.Z (lokaler Build, Visual Studio). Vorlage: Win-ProfileKit. -->
+    <UdbVersionFromGit Condition="'$(Version)' == ''">true</UdbVersionFromGit>
+    <Company>UUDumpBuilder</Company>
+    <Product>UUDumpBuilder</Product>
+    <Authors>Dirk Müller</Authors>
+    <Copyright>© Dirk Müller</Copyright>
+  </PropertyGroup>
+</Project>
