@@ -40,6 +40,19 @@ public class OnlineTests(ITestOutputHelper output)
     }
 
     [SkippableFact]
+    public async Task Experimental_Kanal_liefert_26H2_Insider_Build()
+    {
+        Skip.IfNot(Environment.GetEnvironmentVariable("UUDB_ONLINE") == "1", "Online-Test: UUDB_ONLINE=1 setzen.");
+
+        var builds = await new UupDumpClient().FetchLatestAsync(ReleaseChannel.Dev, Architecture.Amd64);
+        var first = Assert.IsType<BuildInfo>(builds.FirstOrDefault(), exactMatch: false);
+        output.WriteLine($"Experimental: {first.Title} ({first.Build})");
+        var major = int.Parse(first.Build.Split('.')[0]);
+        Assert.InRange(major, 26300, 27999);
+        Assert.Equal("amd64", first.Arch);
+    }
+
+    [SkippableFact]
     public async Task Kleinste_Dateien_eines_echten_Builds_mit_aria2_laden()
     {
         Skip.IfNot(Environment.GetEnvironmentVariable("UUDB_ONLINE") == "1", "Online-Test: UUDB_ONLINE=1 setzen.");

@@ -26,10 +26,8 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,16,16">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <Border Width="72" Height="72" CornerRadius="16" Background="{DynamicResource AccentFillColorDefaultBrush}">
-                                <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="40" Foreground="White"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
+                            <Image Source="pack://application:,,,/Assets/app.png" Width="72" Height="72"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
                             <StackPanel VerticalAlignment="Center" Margin="16,0,0,0">
                                 <TextBlock Text="UUDumpBuilder" FontSize="28" FontWeight="SemiBold" />
                                 <TextBlock Text="von Dirk Müller" FontWeight="SemiBold" Style="{StaticResource Secondary}" />

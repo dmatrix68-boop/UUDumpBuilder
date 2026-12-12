@@ -9,6 +9,7 @@
     <RootNamespace>UUDumpBuilder.App</RootNamespace>
     <AssemblyName>UUDumpBuilder</AssemblyName>
     <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
   </PropertyGroup>
 
@@ -16,6 +17,11 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\UUDumpBuilder.Core\UUDumpBuilder.Core.csproj" />

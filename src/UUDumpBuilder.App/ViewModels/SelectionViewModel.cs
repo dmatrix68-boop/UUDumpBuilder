@@ -7,6 +7,7 @@ using UUDumpBuilder.Core.Config;
 using UUDumpBuilder.Core.Editions;
 using UUDumpBuilder.Core.Models;
 using UUDumpBuilder.Core.Pipeline;
+using Architecture = UUDumpBuilder.Core.Models.Architecture;
 using System.IO;
 
 namespace UUDumpBuilder.App.ViewModels;
@@ -61,12 +62,11 @@ public partial class SelectionViewModel : ObservableObject
         new(ReleaseChannel.Canary, "Future Platforms", "Instabil, Plattformänderungen"),
     ];
 
-    public IReadOnlyList<string> VersionPresets { get; } =
-    [
-        "Windows 11 26H2", "Windows 11 26H1", "Windows 11 25H2", "Windows 11 24H2", "Windows 11 23H2", "Windows 11 22H2", "Windows 11 21H2",
-        "Windows Server 24H2", "Windows Server 23H2", "Windows Server 22H2", "Windows Server 21H2",
-        "Windows 10 22H2", "Windows 10 21H2", "Windows 10 1809",
-    ];
+    public IReadOnlyList<VersionPreset> VersionPresets { get; } = VersionCatalog.All;
+
+    /// <summary>Zuletzt gewählte Version (wird hervorgehoben).</summary>
+    [ObservableProperty]
+    private VersionPreset? _selectedPreset;
 
     [ObservableProperty]
     private ChannelOption? _selectedChannel;
@@ -130,7 +130,58 @@ public partial class SelectionViewModel : ObservableObject
     private Task FetchLatestAsync() => RunBusy(async () =>
     {
         var channel = SelectedChannel?.Channel ?? ReleaseChannel.Retail;
-        var builds = await _api.FetchLatestAsync(channel, IsArm64 ? Architecture.Arm64 : Architecture.Amd64);
+        SelectedPreset = null;
+        ShowBuilds(await _api.FetchLatestAsync(channel, Arch));
+        StatusMessage = SelectedBuild is null
+            ? $"Kein {channel.DisplayName()}-Build für {ArchName} gefunden."
+            : $"Neuester {channel.DisplayName()}-Build ({ArchName}): {SelectedBuild.Title}";
+    });
+
+    /// <summary>Freie Suche in der Datenbank (Titel oder Build-Nummer), gefiltert nach Architektur, neueste zuerst.</summary>
+    [RelayCommand]
+    private Task SearchAsync() => RunBusy(async () =>
+    {
+        SelectedPreset = null;
+        var builds = await _api.ListBuildsAsync(SearchText);
+        ShowBuilds(builds
+            .Where(b => string.IsNullOrEmpty(b.Arch) || b.Arch.Equals(Arch.ToApiArch(), StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(b => Version.TryParse(b.Build, out var v) ? v : new Version(0, 0))
+            .Take(200));
+        StatusMessage = $"{Builds.Count} Builds ({ArchName}) für „{SearchText}“.";
+    });
+
+    /// <summary>Alle Builds einer Version (z. B. „Windows 11 26H2 Experimental“ → 26340.x), neueste zuerst.</summary>
+    [RelayCommand]
+    private Task UsePreset(VersionPreset preset) => RunBusy(async () =>
+    {
+        SelectedPreset = preset;
+        SearchText = preset.BuildPrefix;
+        ShowBuilds(await _api.ListVersionAsync(preset, Arch));
+        StatusMessage = SelectedBuild is null
+            ? $"Keine Builds für {preset.Name} ({ArchName}) gefunden."
+            : $"{Builds.Count} Builds für {preset.Name} ({ArchName}), neuester: {SelectedBuild.Build}";
+    });
+
+    /// <summary>Beim Wechsel der Architektur die gewählte Version gleich neu laden, sonst die Liste leeren.</summary>
+    partial void OnIsArm64Changed(bool value)
+    {
+        if (SelectedPreset is { } preset)
+        {
+            _ = UsePresetCommand.ExecuteAsync(preset);
+        }
+        else
+        {
+            Builds.Clear();
+            SelectedBuild = null;
+            StatusMessage = $"Architektur {ArchName} gewählt – bitte Build neu holen oder suchen.";
+        }
+    }
+
+    private Architecture Arch => IsArm64 ? Architecture.Arm64 : Architecture.Amd64;
+    private string ArchName => IsArm64 ? "arm64" : "x64";
+
+    private void ShowBuilds(IEnumerable<BuildInfo> builds)
+    {
         Builds.Clear();
         foreach (var b in builds)
         {
@@ -138,27 +189,7 @@ public partial class SelectionViewModel : ObservableObject
         }
 
         SelectedBuild = Builds.FirstOrDefault();
-        StatusMessage = SelectedBuild is null
-            ? $"Kein {channel.DisplayName()}-Build gefunden."
-            : $"Neuester {channel.DisplayName()}-Build: {SelectedBuild.Title}";
-    });
-
-    [RelayCommand]
-    private Task SearchAsync() => RunBusy(async () =>
-    {
-        var arch = IsArm64 ? "arm64" : "amd64";
-        var builds = await _api.ListBuildsAsync(SearchText);
-        Builds.Clear();
-        foreach (var b in builds.Where(b => string.IsNullOrEmpty(b.Arch) || b.Arch.Equals(arch, StringComparison.OrdinalIgnoreCase)).Take(200))
-        {
-            Builds.Add(b);
-        }
-
-        StatusMessage = $"{Builds.Count} Builds gefunden.";
-    });
-
-    [RelayCommand]
-    private void UsePreset(string preset) => SearchText = preset;
+    }
 
     [RelayCommand]
     private Task RefreshFileListAsync() => RunBusy(async () =>

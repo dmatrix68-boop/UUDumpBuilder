@@ -39,36 +39,90 @@ public sealed class UupDumpClient
         return ParseBuilds(builds);
     }
 
-/// <summary>
-    /// Aktuelle Builds eines Kanals direkt bei Windows Update abfragen (fetchupd.php).
-    /// Für Retail/Release Preview muss ein Basis-Build mitgegeben werden, sonst liefert die API Insider-Builds
-    /// (geprüft am 12.12.2026). Vollwertige Feature-Updates stehen vorne, OOBE-/KB-Pakete hinten.
+    /// <summary>
+    /// Aktuelle Builds eines Kanals. Die JSON-API (0.2.3) bildet die Kanäle der Website nicht 1:1 ab
+    /// (geprüft am 12.12.2026), deshalb je Kanal ein eigener Weg:
+    /// <list type="bullet">
+    /// <item>Public Release, Release Preview, Beta: fetchupd.php mit Basis-Build 25H2 (sonst kommen Insider-Builds).</item>
+    /// <item>Experimental: fetchupd.php liefert hier Future-Platforms-Builds (29xxx). Stattdessen der höchste
+    /// Insider-Build unter 29000 aus der Datenbank – so wie uupdump.net ihn anzeigt (z. B. 26340).</item>
+    /// <item>Future Platforms: fetchupd.php ring=Dev ohne Basis-Build.</item>
+    /// </list>
+    /// Nebenpakete (OOBE, KB, .NET) werden aussortiert.
     /// </summary>
     public async Task<IReadOnlyList<BuildInfo>> FetchLatestAsync(ReleaseChannel channel, Architecture arch, CancellationToken ct = default)
+    {
+        if (channel == ReleaseChannel.Dev)
+        {
+            var insider = (await ListBuildsAsync("Insider Preview", ct))
+                .Where(b => b.Arch.Equals(arch.ToApiArch(), StringComparison.OrdinalIgnoreCase)
+                            && !IsSupplementalPackage(b.Title)
+                            && Major(b.Build) is >= 26000 and < 28000) // 28xxx = 26H1-Linie, 29xxx = Future Platforms
+                .ToList();
+            return PickExperimental(insider).ToList();
+        }
+
+        return await FetchFromWindowsUpdateAsync(channel, arch, ct);
+    }
+
+    /// <summary>
+    /// Experimental = unter den aktuellen Insider-Builds (höchstens 21 Tage älter als der neueste) die höchste
+    /// Build-Nummer. Nur nach Datum wäre es oft der Beta-Build (gleicher Tag, z. B. 26320), nur nach Nummer
+    /// ein alter Zweig (z. B. 28120).
+    /// </summary>
+    internal static IEnumerable<BuildInfo> PickExperimental(IReadOnlyList<BuildInfo> insider)
+    {
+        if (insider.Count == 0)
+        {
+            return [];
+        }
+
+        var newest = insider.Max(b => b.Created ?? DateTimeOffset.MinValue);
+        return SortByBuild(insider.Where(b => (b.Created ?? DateTimeOffset.MinValue) >= newest.AddDays(-21))).Take(10);
+    }
+
+    private async Task<IReadOnlyList<BuildInfo>> FetchFromWindowsUpdateAsync(ReleaseChannel channel, Architecture arch, CancellationToken ct)
     {
         var query = new Dictionary<string, string?>
         {
             ["arch"] = arch.ToApiArch(),
-            ["ring"] = channel.ToApiRing(),
-            ["build"] = channel is ReleaseChannel.Retail or ReleaseChannel.ReleasePreview ? "26100.1" : "latest",
+            ["ring"] = channel == ReleaseChannel.Canary ? "Dev" : channel.ToApiRing(),
+            ["build"] = channel == ReleaseChannel.Canary ? null : "26200.1",
         };
         using var doc = await GetAsync("fetchupd.php", query, ct);
         var r = doc.RootElement.GetProperty("response");
-        return r.GetProperty("updateArray").EnumerateArray()
+        var updates = r.GetProperty("updateArray").EnumerateArray()
             .Select(u => new BuildInfo(
                 Str(u, "updateId") ?? "",
                 Str(u, "updateTitle") ?? "",
                 Str(u, "foundBuild") ?? "",
                 Str(u, "arch") ?? arch.ToApiArch(),
                 null))
-            .OrderBy(b => IsSupplementalPackage(b.Title))
-            .ThenByDescending(b => Version.TryParse(b.Build, out var v) ? v : new Version(0, 0))
+            .Where(b => !IsSupplementalPackage(b.Title));
+        return SortByBuild(updates).ToList();
+    }
+
+    /// <summary>Sucht alle Builds einer Version (Build-Präfix, Client/Server, Architektur), neueste zuerst.</summary>
+    public async Task<IReadOnlyList<BuildInfo>> ListVersionAsync(VersionPreset preset, Architecture arch, CancellationToken ct = default)
+    {
+        var builds = await ListBuildsAsync(preset.BuildPrefix, ct);
+        return SortByBuild(builds.Where(b => preset.Matches(b)
+                                             && b.Arch.Equals(arch.ToApiArch(), StringComparison.OrdinalIgnoreCase)
+                                             && !IsSupplementalPackage(b.Title)))
             .ToList();
     }
 
-    /// <summary>OOBE- oder KB-Einzelpakete sind keine vollständigen Builds für ein ISO.</summary>
+    private static IEnumerable<BuildInfo> SortByBuild(IEnumerable<BuildInfo> builds) =>
+        builds.OrderByDescending(b => Version.TryParse(b.Build, out var v) ? v : new Version(0, 0));
+
+    private static int Major(string build) => int.TryParse(build.Split('.')[0], out var m) ? m : 0;
+
+    /// <summary>Einzelpakete (OOBE, KB-Updates, .NET, Experience Pack) sind keine vollständigen Builds für ein ISO.</summary>
     internal static bool IsSupplementalPackage(string title) =>
-        title.Contains("OOBE", StringComparison.OrdinalIgnoreCase) || title.Contains(" - KB", StringComparison.OrdinalIgnoreCase);
+        title.Contains("OOBE", StringComparison.OrdinalIgnoreCase)
+        || title.Contains(".NET", StringComparison.OrdinalIgnoreCase)
+        || title.Contains("Experience Pack", StringComparison.OrdinalIgnoreCase)
+        || System.Text.RegularExpressions.Regex.IsMatch(title, @"\bKB\d{6,}\b");
 
     /// <summary>Verfügbare Sprachen eines Builds (listlangs.php).</summary>
     public async Task<IReadOnlyList<LanguageInfo>> ListLanguagesAsync(string buildId, CancellationToken ct = default)

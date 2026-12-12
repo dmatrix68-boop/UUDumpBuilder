@@ -78,6 +78,23 @@ public sealed class BoolToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+/// <summary>True, wenn beide Werte dasselbe Objekt sind (für die Hervorhebung der gewählten Version).</summary>
+public sealed class ReferenceEqualsConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+        values.Length == 2 && values[0] is not null && ReferenceEquals(values[0], values[1]);
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+public sealed class InverseBoolConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is true ? false : Binding.DoNothing;
+}
+
 /// <summary>PageIndex → Sichtbarkeit; Parameter ist der Index der Seite.</summary>
 public sealed class IndexToVisibilityConverter : IValueConverter
 {

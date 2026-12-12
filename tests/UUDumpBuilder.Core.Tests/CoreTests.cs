@@ -70,12 +70,58 @@ public class RateLimitTests
     }
 }
 
+public class VersionPresetTests
+{
+    private static Models.BuildInfo B(string title, string build) => new("id", title, build, "amd64", null);
+
+    [Fact]
+    public void Experimental_findet_26340_aber_nicht_26300()
+    {
+        var p = VersionCatalog.All.First(v => v.Name == "Windows 11 26H2 Experimental");
+        Assert.True(p.Matches(B("Windows 11 Insider Preview Feature Update (26340.10147)", "26340.10147")));
+        Assert.False(p.Matches(B("Windows 11, version 26H2 (26300.10253)", "26300.10253")));
+    }
+
+    [Fact]
+    public void Server_und_Client_mit_gleicher_Buildnummer_werden_getrennt()
+    {
+        var client = VersionCatalog.All.First(v => v.Name == "Windows 11 24H2");
+        var server = VersionCatalog.All.First(v => v.Name.StartsWith("Windows Server 2025"));
+        var srvBuild = B("Windows Server 2025 (26100.4000)", "26100.4000");
+        Assert.False(client.Matches(srvBuild));
+        Assert.True(server.Matches(srvBuild));
+    }
+}
+
+public class ExperimentalPickTests
+{
+    private static Models.BuildInfo B(string build, int day) =>
+        new("id" + build, $"Windows 11 Insider Preview Feature Update ({build})", build, "amd64", new DateTimeOffset(2026, 12, day, 0, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public void Hoechste_Nummer_unter_aktuellen_Builds_alte_Zweige_ignoriert()
+    {
+        var builds = new[]
+        {
+            B("26340.10147", 4),   // Experimental
+            B("26320.10137", 5),   // Beta, einen Tag später
+            new Models.BuildInfo("old", "Windows 11 Insider Preview (28120.3722)", "28120.3722", "amd64", new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero)),
+        };
+
+        Assert.Equal("26340.10147", UupDumpClient.PickExperimental(builds).First().Build);
+    }
+}
+
 public class SupplementalPackageTests
 {
     [Theory]
     [InlineData("Critical OOBE Update for Windows 11 - KB5135000 (26100.10073)", true)]
     [InlineData("Windows 11, version 24H2 (26100.10251)", false)]
     [InlineData("Windows 11, version 25H2 (26200.9550)", false)]
+    [InlineData(".NET Framework Security Update for Windows 11 - KB5137282 (26200.9366)", true)]
+    [InlineData("Update for Windows Feature Experience Pack for Windows 10 Version 20H2 (19041.671)", true)]
+    [InlineData("Windows 11 Insider Preview Feature Update (26340.10147)", false)]
+    [InlineData("Feature update for Windows Insider Preview 10.0.26320.10003 (ge_release_flt_upr) (26320.10003)", false)]
     public void OOBE_und_KB_werden_erkannt(string title, bool expected) =>
         Assert.Equal(expected, UupDumpClient.IsSupplementalPackage(title));
 }

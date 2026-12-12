@@ -8,7 +8,7 @@ Details und Planung: [KONZEPT.md](KONZEPT.md)
 
 ## Screenshots
 
-**Auswahl** – Build, Sprache, Editionen und Optionen direkt über die UUP-dump-API:
+**Auswahl** – Architektur, neuester Build eines Kanals oder alle Builds einer Version (hier 26H2 Experimental → 26340), dann Sprache, Editionen und Optionen:
 
 ![Auswahl-Assistent](docs/screenshots/auswahl.png)
 

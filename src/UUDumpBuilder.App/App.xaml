@@ -17,6 +17,8 @@
             <local:BoolToVisibilityConverter x:Key="BoolToVisibility" />
             <local:BoolToVisibilityConverter x:Key="InvertBoolToVisibility" Invert="True" />
             <local:IndexToVisibilityConverter x:Key="IndexToVisibility" />
+            <local:InverseBoolConverter x:Key="InverseBool" />
+            <local:ReferenceEqualsConverter x:Key="ReferenceEquals" />
             <local:IndexToAppearanceConverter x:Key="IndexToAppearance" />
 
             <Style x:Key="SectionHeader" TargetType="TextBlock">

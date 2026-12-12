@@ -4,6 +4,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:UUDumpBuilder.App.Views"
                  Title="UUDumpBuilder"
+                 Icon="pack://application:,,,/Assets/app.ico"
                  Width="1400" Height="900" MinWidth="1000" MinHeight="650"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
@@ -17,7 +18,7 @@
 
         <ui:TitleBar Title="UUDumpBuilder" Grid.Row="0">
             <ui:TitleBar.Icon>
-                <ui:SymbolIcon Symbol="ArrowDownload24" />
+                <ui:ImageIcon Source="pack://application:,,,/Assets/app.png" Width="16" Height="16" />
             </ui:TitleBar.Icon>
         </ui:TitleBar>
 
