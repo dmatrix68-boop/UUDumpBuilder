@@ -233,7 +233,7 @@ public partial class SelectionViewModel : ObservableObject
     // ── Build-Start ──────────────────────────────────────────────────
     /// <summary>Arbeitsordner (ohne Leerzeichen). Darin landen UUPs\, Converter und das fertige ISO.</summary>
     [ObservableProperty]
-    private string _workDirectory = @"C:\UUDumpBuilder";
+    private string _workDirectory = BuildPlan.DefaultWorkRoot;
 
     /// <summary>Nur das UUP-Set laden, nicht konvertieren (wie „UUP-Set herunterladen“ auf uupdump.net).</summary>
     [ObservableProperty]
@@ -378,6 +378,10 @@ public partial class SelectionViewModel : ObservableObject
         }
     }
 
+    /// <summary>Zuletzt angehängter Build-Unterordner (wird beim nächsten Build ersetzt statt verschachtelt).</summary>
+    private string? _workFolderName;
+
+    /// <summary>Build-Unterordner an den gewählten Basisordner hängen; ein selbst gewählter Ordner bleibt erhalten.</summary>
     private void SuggestWorkDirectory()
     {
         if (SelectedBuild is null)
@@ -385,9 +389,9 @@ public partial class SelectionViewModel : ObservableObject
             return;
         }
 
-        var lang = SelectedLanguage?.Code ?? "xx-xx";
-        var name = $"{SelectedBuild.Build}_{SelectedBuild.Arch}_{lang}";
-        WorkDirectory = Path.Combine(@"C:\UUDumpBuilder", string.Concat(name.Split(Path.GetInvalidFileNameChars())).Replace(' ', '_'));
+        var name = BuildPlan.WorkFolderName(SelectedBuild.Build, SelectedBuild.Arch, SelectedLanguage?.Code);
+        WorkDirectory = BuildPlan.SuggestWorkDirectory(WorkDirectory, _workFolderName, name);
+        _workFolderName = name;
     }
 
     // ── Auswahl sichern/wiederherstellen (für den Neustart mit Administratorrechten) ──
@@ -451,6 +455,7 @@ public partial class SelectionViewModel : ObservableObject
         }
 
         WorkDirectory = state.WorkDirectory;
+        _workFolderName = SelectedBuild is { } b ? BuildPlan.WorkFolderName(b.Build, b.Arch, SelectedLanguage?.Code) : null;
         DownloadOnly = state.DownloadOnly;
         OutputDirectory = state.OutputDirectory;
         _outputDisplayPath = state.OutputDisplayPath;

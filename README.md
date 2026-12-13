@@ -103,7 +103,8 @@ content; always update both in the same commit.
 Debug builds start without administrator rights – selection, demo run and "Download only" work that way.
 To convert to ISO, start the app as administrator (release builds request this automatically).
 
-The working folder (default `C:\UUDumpBuilder\<Build>_<Arch>_<Language>`) must not contain spaces.
+The working folder (default `C:\UUDumpBuilder\<Build>_<Arch>_<Language>`) must not contain spaces. A base folder you
+chose yourself (e.g. `N:\Builds`) is kept when you switch builds; only the build subfolder is appended.
 
 ### Build in Windows Sandbox
 

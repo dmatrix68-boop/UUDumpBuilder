@@ -47,6 +47,44 @@ public static class BuildPlan
         return steps;
     }
 
+    /// <summary>Standard-Basisordner für Arbeitsordner.</summary>
+    public const string DefaultWorkRoot = @"C:\UUDumpBuilder";
+
+    /// <summary>Name des Build-Unterordners, z. B. „29716.1013_amd64_de-de“ (ohne Leerzeichen und ungültige Zeichen).</summary>
+    public static string WorkFolderName(string build, string arch, string? language)
+    {
+        var name = $"{build}_{arch}_{language ?? "xx-xx"}";
+        foreach (var c in Path.GetInvalidFileNameChars().Concat(new[] { '\\', '/', ':', ' ' }))
+        {
+            name = name.Replace(c, '_');
+        }
+
+        return name;
+    }
+
+    /// <summary>
+    /// Arbeitsordner für einen gewählten Build: Der Basisordner des Benutzers bleibt, der Build-Unterordner wird angehängt.
+    /// Endet <paramref name="current"/> schon auf den zuletzt vorgeschlagenen Unterordner (<paramref name="previousName"/>),
+    /// wird dieser ersetzt statt verschachtelt. Ohne Angabe gilt <see cref="DefaultWorkRoot"/>.
+    /// </summary>
+    public static string SuggestWorkDirectory(string? current, string? previousName, string name)
+    {
+        var basePath = string.IsNullOrWhiteSpace(current) ? DefaultWorkRoot : current.Trim().TrimEnd('\\', '/');
+        var cut = basePath.LastIndexOfAny(['\\', '/']);
+        var last = cut >= 0 ? basePath[(cut + 1)..] : basePath;
+        if (previousName is not null && string.Equals(last, previousName, StringComparison.OrdinalIgnoreCase))
+        {
+            basePath = cut > 0 ? basePath[..cut] : DefaultWorkRoot;
+        }
+
+        if (basePath.Length == 0)
+        {
+            basePath = DefaultWorkRoot;
+        }
+
+        return basePath + "\\" + name;
+    }
+
     /// <summary>Der Converter (cmd-Skript) verträgt keine Leerzeichen im Pfad.</summary>
     public static string? ValidateWorkDirectory(string path)
     {

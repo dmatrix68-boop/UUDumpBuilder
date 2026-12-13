@@ -442,3 +442,24 @@ public class SandboxTests
         Assert.DoesNotContain(BuildPlan.Create(basis with { OutputDirectory = @"C:\Out", DownloadOnly = true }, api), s => s is CopyIsoStep);
     }
 }
+public class WorkDirectoryTests
+{
+    [Theory]
+    // Standard: Basisordner + Build-Unterordner
+    [InlineData(@"C:\UUDumpBuilder", null, @"C:\UUDumpBuilder\29716.1013_amd64_de-de")]
+    // Selbst gewählter Ordner bleibt, der Build-Unterordner wird angehängt
+    [InlineData(@"N:\MPC\Build", "29716.1001_amd64_de-de", @"N:\MPC\Build\29716.1013_amd64_de-de")]
+    [InlineData(@"N:\MPC\Build\", null, @"N:\MPC\Build\29716.1013_amd64_de-de")]
+    // Zuletzt angehängter Unterordner wird ersetzt, nicht verschachtelt
+    [InlineData(@"N:\MPC\Build\29716.1001_amd64_de-de", "29716.1001_amd64_de-de", @"N:\MPC\Build\29716.1013_amd64_de-de")]
+    [InlineData(@"C:\UUDumpBuilder\29716.1001_amd64_de-de", "29716.1001_amd64_de-de", @"C:\UUDumpBuilder\29716.1013_amd64_de-de")]
+    // Laufwerkswurzel und leere Eingabe
+    [InlineData(@"N:\", null, @"N:\29716.1013_amd64_de-de")]
+    [InlineData("", null, @"C:\UUDumpBuilder\29716.1013_amd64_de-de")]
+    public void Basisordner_bleibt_erhalten(string current, string? previous, string expected) =>
+        Assert.Equal(expected, BuildPlan.SuggestWorkDirectory(current, previous, "29716.1013_amd64_de-de"));
+
+    [Fact]
+    public void Unterordner_ohne_Leerzeichen() =>
+        Assert.Equal("26100.1_amd_64_xx-xx", BuildPlan.WorkFolderName("26100.1", "amd 64", null));
+}
