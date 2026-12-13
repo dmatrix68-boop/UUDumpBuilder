@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="uu-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c3b66"/>
+      <stop offset="0.5" stop-color="#0284c7"/>
+      <stop offset="1" stop-color="#5ee6f5"/>
+    </linearGradient>
+    <linearGradient id="uu-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="uu-arrow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cde9f7"/>
+    </linearGradient>
+    <!-- Scheibe: silbern mit Regenbogenschimmer -->
+    <linearGradient id="uu-disc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="0.35" stop-color="#dbeafe"/>
+      <stop offset="0.5" stop-color="#fbcfe8"/>
+      <stop offset="0.65" stop-color="#cffafe"/>
+      <stop offset="1" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="uu-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#94a3b8"/>
+      <stop offset="1" stop-color="#475569"/>
+    </linearGradient>
+    <filter id="uu-shadow" x="-30%" y="-30%" width="170%" height="190%">
+      <feDropShadow dx="8" dy="11" stdDeviation="7" flood-color="#04192e" flood-opacity="0.55"/>
+    </filter>
+    <clipPath id="uu-clip"><rect width="256" height="256" rx="60"/></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#uu-bg)"/>
+  <path d="M0,0 H256 V112 C180,140 80,140 0,120 Z" fill="url(#uu-gloss)" clip-path="url(#uu-clip)"/>
+  <rect x="2" y="2" width="252" height="252" rx="58" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+  <!-- Scheibe mit Kante (3D) -->
+  <g filter="url(#uu-shadow)">
+    <ellipse cx="128" cy="190" rx="66" ry="25" fill="url(#uu-edge)"/>
+    <ellipse cx="128" cy="182" rx="66" ry="25" fill="url(#uu-disc)"/>
+  </g>
+  <ellipse cx="128" cy="182" rx="40" ry="15" fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="2"/>
+  <ellipse cx="128" cy="182" rx="15" ry="6" fill="#0c4a6e"/>
+  <!-- Pfeil -->
+  <g filter="url(#uu-shadow)">
+    <path d="M111,36 H145 V110 H174 L128,160 L82,110 H111 Z" fill="url(#uu-arrow)"/>
+  </g>
+  <path d="M113,38 H143" stroke="#ffffff" stroke-width="2"/>
+</svg>
