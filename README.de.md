@@ -103,7 +103,8 @@ Aufbau und Inhalt; Änderungen immer im selben Commit in beiden nachziehen.
 Debug-Builds starten ohne Administratorrechte – damit funktionieren Auswahl, Demo-Lauf und „Nur herunterladen“.
 Für die Konvertierung zum ISO die App als Administrator starten (Release-Builds fordern das automatisch an).
 
-Der Arbeitsordner (Standard `C:\UUDumpBuilder\<Build>_<Arch>_<Sprache>`) darf keine Leerzeichen enthalten.
+Der Arbeitsordner (Standard `C:\UUDumpBuilder\<Build>_<Arch>_<Sprache>`) darf keine Leerzeichen enthalten. Ein selbst
+gewählter Basisordner (z. B. `N:\Builds`) bleibt beim Wechsel des Builds erhalten; nur der Build-Unterordner wird angehängt.
 
 ### Build in der Windows-Sandbox
 
