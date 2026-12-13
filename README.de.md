@@ -1,3 +1,5 @@
+<p align="center"><img src="src/UUDumpBuilder.App/Assets/app.png" width="128" alt="UUDumpBuilder-Logo"></p>
+
 # UUDumpBuilder
 
 [English](README.md) | **Deutsch**
