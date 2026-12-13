@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using UUDumpBuilder.Core.Logging;
 using UUDumpBuilder.Core.Models;
 using UUDumpBuilder.Core.Pipeline;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Downloads;
 
@@ -72,7 +73,7 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
         {
             await rpc.WaitUntilReadyAsync(proc, ct);
             log.Log(LogLevel.Info, "aria2", stepId,
-                $"{files.Count} Dateien, {totalBytes / 1073741824.0:N2} GiB → {destination} (je {_options.MaxConcurrentDownloads} parallel, {_options.Split} Verbindungen)");
+                Localizer.T("aria2-start", files.Count, totalBytes / 1073741824.0, destination, _options.MaxConcurrentDownloads, _options.Split));
 
             var names = new Dictionary<string, string>();
             foreach (var f in files)
@@ -94,7 +95,7 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
                 ct.ThrowIfCancellationRequested();
                 if (proc.HasExited)
                 {
-                    throw new InvalidOperationException($"aria2 wurde unerwartet beendet (Code {proc.ExitCode}).");
+                    throw new InvalidOperationException(Localizer.T("aria2-exited", proc.ExitCode));
                 }
 
                 var keys = new JsonArray("gid", "status", "completedLength", "totalLength", "downloadSpeed", "errorMessage");
@@ -126,7 +127,7 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
                     }
                     else
                     {
-                        var msg = item["errorMessage"]?.GetValue<string>() ?? "unbekannter Fehler";
+                        var msg = item["errorMessage"]?.GetValue<string>() ?? Localizer.T("aria2-unknown-error");
                         errors.Add($"{name}: {msg}");
                         log.Log(LogLevel.Error, "aria2", stepId, $"✖ {name}: {msg}");
                     }
@@ -134,14 +135,14 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
 
                 var fraction = totalBytes > 0 ? Math.Min(1, (double)done / totalBytes) : 0;
                 progress.Report(new StepProgress(fraction,
-                    $"{reported.Count}/{files.Count} Dateien · {done / 1073741824.0:N2} / {totalBytes / 1073741824.0:N2} GiB",
+                    Localizer.T("aria2-progress", reported.Count, files.Count, done / 1073741824.0, totalBytes / 1073741824.0),
                     speed));
 
                 if (reported.Count >= files.Count)
                 {
                     if (errors.Count > 0)
                     {
-                        throw new InvalidOperationException($"{errors.Count} Datei(en) konnten nicht geladen werden, z. B. {errors[0]}");
+                        throw new InvalidOperationException(Localizer.T("aria2-failed", errors.Count, errors[0]));
                     }
 
                     break;
@@ -207,7 +208,7 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
             using var content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
             using var resp = await http.PostAsync("jsonrpc", content, ct);
             var json = await resp.Content.ReadFromJsonAsync<JsonObject>(ct)
-                       ?? throw new InvalidOperationException($"aria2 {method}: leere Antwort");
+                       ?? throw new InvalidOperationException(Localizer.T("aria2-empty-response", method));
             if (json["error"] is { } err)
             {
                 throw new InvalidOperationException($"aria2 {method}: {err["message"]}");
@@ -222,7 +223,7 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
             {
                 if (proc.HasExited)
                 {
-                    throw new InvalidOperationException($"aria2 konnte nicht gestartet werden (Code {proc.ExitCode}).");
+                    throw new InvalidOperationException(Localizer.T("aria2-start-failed", proc.ExitCode));
                 }
 
                 try
@@ -236,7 +237,7 @@ public sealed class Aria2Downloader(string aria2Path, Aria2Options? options = nu
                 }
             }
 
-            throw new TimeoutException("aria2 hat den RPC-Server nicht gestartet.");
+            throw new TimeoutException(Localizer.T("aria2-rpc-timeout"));
         }
     }
 }

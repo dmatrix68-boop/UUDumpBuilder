@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using UUDumpBuilder.Core.Logging;
 using UUDumpBuilder.Core.Processes;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Downloads;
 
@@ -34,11 +35,11 @@ public sealed class ToolProvisioner(HttpClient? http = null)
         var path = Path.Combine(ToolsDirectory, tool.FileName);
         if (File.Exists(path) && await HashMatchesAsync(path, tool.Sha256, ct))
         {
-            log.Log(LogLevel.Debug, "tools", stepId, $"{tool.FileName} vorhanden, SHA-256 geprüft");
+            log.Log(LogLevel.Debug, "tools", stepId, Localizer.T("tool-present", tool.FileName));
             return path;
         }
 
-        log.Log(LogLevel.Info, "tools", stepId, $"Lade {tool.FileName} …");
+        log.Log(LogLevel.Info, "tools", stepId, Localizer.T("tool-loading", tool.FileName));
         var tmp = path + ".part";
         using (var resp = await _http.GetAsync(tool.Url, HttpCompletionOption.ResponseHeadersRead, ct))
         {
@@ -50,11 +51,11 @@ public sealed class ToolProvisioner(HttpClient? http = null)
         if (!await HashMatchesAsync(tmp, tool.Sha256, ct))
         {
             File.Delete(tmp);
-            throw new InvalidOperationException($"{tool.FileName}: SHA-256 stimmt nicht – Datei wurde verworfen.");
+            throw new InvalidOperationException(Localizer.T("tool-hash-mismatch", tool.FileName));
         }
 
         File.Move(tmp, path, overwrite: true);
-        log.Log(LogLevel.Success, "tools", stepId, $"{tool.FileName} geladen und geprüft");
+        log.Log(LogLevel.Success, "tools", stepId, Localizer.T("tool-loaded", tool.FileName));
         return path;
     }
 
@@ -71,7 +72,7 @@ public sealed class ToolProvisioner(HttpClient? http = null)
             workDirectory, log, "7zip", stepId, ct: ct);
         if (exit != 0)
         {
-            throw new InvalidOperationException($"Entpacken des Converters fehlgeschlagen (Code {exit}).");
+            throw new InvalidOperationException(Localizer.T("converter-extract-failed", exit));
         }
     }
 

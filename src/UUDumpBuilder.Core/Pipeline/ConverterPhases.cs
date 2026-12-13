@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using UUDumpBuilder.Core.Config;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Pipeline;
 
@@ -129,79 +130,79 @@ public sealed partial class ConverterPhaseTracker
         var separateCleanup = build is >= 25380 and < 26000;
         var plan = new List<PlannedPhase>
         {
-            new("UUP-Informationen prüfen"),
-            new("Setup-Medienstruktur erstellen"),
-            new("install.wim erstellen"),
+            new(Localizer.T("phase-check-info")),
+            new(Localizer.T("phase-setup-layout")),
+            new(Localizer.T("phase-install-wim-create")),
         };
 
         if (!o.SkipWinRE)
         {
-            plan.Add(new("WinRE (winre.wim) erstellen"));
-            plan.Add(new("WinRE in install.wim einfügen"));
+            plan.Add(new(Localizer.T("phase-create-winre")));
+            plan.Add(new(Localizer.T("phase-install-wim-add-winre")));
         }
 
         if (o.AddUpdates)
         {
-            plan.Add(new("install.wim aktualisieren", "install.wim aktualisieren"));
-            plan.Add(new("Image einbinden (Mount)"));
+            plan.Add(new(Localizer.T("phase-install-wim-update"), Localizer.T("phase-install-wim-update")));
+            plan.Add(new(Localizer.T("phase-mount")));
         }
 
         if (!o.SkipEdge)
         {
-            plan.Add(new("Microsoft Edge integrieren"));
+            plan.Add(new(Localizer.T("phase-edge")));
         }
 
         if (!o.SkipApps)
         {
-            plan.Add(new("Store-Apps integrieren"));
+            plan.Add(new(Localizer.T("phase-apps")));
         }
 
         if (o.AddUpdates)
         {
             plan.Add(o.Cleanup && !separateCleanup
-                ? new("Updates integrieren (inkl. DISM-Bereinigung)", "Updates integrieren")
-                : new("Updates integrieren"));
+                ? new(Localizer.T("phase-updates-cleanup"), Localizer.T("phase-updates"))
+                : new(Localizer.T("phase-updates")));
         }
 
         if (o.NetFx3)
         {
-            plan.Add(new(".NET Framework 3.5 integrieren"));
+            plan.Add(new(Localizer.T("phase-netfx3")));
         }
 
         if (o.AddUpdates)
         {
             if (o.Cleanup && separateCleanup)
             {
-                plan.Add(new("DISM-Bereinigung"));
+                plan.Add(new(Localizer.T("phase-dism-cleanup")));
             }
 
-            plan.Add(new("Image aushängen (Unmount)"));
+            plan.Add(new(Localizer.T("phase-unmount")));
             // Bei ESD-Ausgabe baut der Converter install.wim nicht neu auf, sondern exportiert direkt nach install.esd.
             if (!o.Wim2Esd)
             {
-                plan.Add(new("install.wim neu aufbauen"));
+                plan.Add(new(Localizer.T("phase-install-wim-rebuild")));
             }
         }
 
-        plan.Add(new("boot.wim erstellen"));
+        plan.Add(new(Localizer.T("phase-boot-wim")));
 
         if (o.CreateVirtualEditions && o.VirtualEditions.Count > 0)
         {
-            plan.Add(new($"Zusätzliche Editionen erzeugen ({o.VirtualEditions.Count})", "Edition erzeugen"));
+            plan.Add(new(Localizer.T("phase-virtual-editions", o.VirtualEditions.Count), Localizer.T("phase-virtual-editions-prefix")));
         }
 
         if (o.Wim2Esd)
         {
-            plan.Add(new("install.wim → install.esd (ESD-Kompression)", "install.wim → install.esd"));
+            plan.Add(new(Localizer.T("phase-install-esd"), "install.wim → install.esd"));
         }
         else if (o.Wim2Swm)
         {
-            plan.Add(new("install.wim aufteilen", "install.wim aufteilen"));
+            plan.Add(new(Localizer.T("phase-install-wim-split"), Localizer.T("phase-install-wim-split")));
         }
 
         if (!o.SkipIso)
         {
-            plan.Add(new("ISO erstellen"));
+            plan.Add(new(Localizer.T("phase-create-iso")));
         }
 
         return plan;
@@ -239,7 +240,7 @@ public sealed partial class ConverterPhaseTracker
 
     // ── Erkennung ───────────────────────────────────────────────────────
 
-    /// <summary>Deutscher Titel, wenn die Zeile eine neue Phase oder einen DISM-Vorgang ankündigt, sonst null.</summary>
+    /// <summary>Titel in der aktuellen Sprache, wenn die Zeile eine neue Phase oder einen DISM-Vorgang ankündigt, sonst null.</summary>
     internal static string? PhaseTitle(string line)
     {
         var m = PhaseRegex().Match(line);
@@ -249,11 +250,11 @@ public sealed partial class ConverterPhaseTracker
             return IgnoredPhases.Any(i => text.StartsWith(i, StringComparison.OrdinalIgnoreCase)) ? null : Translate(text);
         }
 
-        foreach (var (prefix, title) in DismOperations)
+        foreach (var (prefix, key) in DismOperations)
         {
             if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
-                return title;
+                return Localizer.T(key);
             }
         }
 
@@ -280,64 +281,65 @@ public sealed partial class ConverterPhaseTracker
 
     private static readonly string[] IgnoredPhases = ["Running UUP Converter", "Configured Options", "UUP Contents Info"];
 
-    private static readonly (string Prefix, string Title)[] DismOperations =
+    private static readonly (string Prefix, string Key)[] DismOperations =
     [
-        ("Mounting image", "Image einbinden (Mount)"),
-        ("Unmounting image", "Image aushängen (Unmount)"),
-        ("Saving image", "Image speichern"),
-        ("Applying image", "Image anwenden"),
-        ("Exporting image", "Image exportieren"),
-        ("Capturing image", "Image erfassen"),
+        ("Mounting image", "phase-mount"),
+        ("Unmounting image", "phase-unmount"),
+        ("Saving image", "phase-save"),
+        ("Applying image", "phase-apply"),
+        ("Exporting image", "phase-export"),
+        ("Capturing image", "phase-capture"),
     ];
 
-    private static readonly (Regex Pattern, string Replacement)[] Translations =
+    /// <summary>Converter-Meldung → Schlüssel des Titels (mit $1, $2 aus der Meldung).</summary>
+    private static readonly (Regex Pattern, string Key)[] Translations =
     [
-        (new(@"^Detecting UUP editions files", RegexOptions.IgnoreCase), "UUP-Editionen erkennen"),
-        (new(@"^Checking UUP Info", RegexOptions.IgnoreCase), "UUP-Informationen prüfen"),
-        (new(@"^Preparing Reference ESDs", RegexOptions.IgnoreCase), "Referenz-ESDs vorbereiten"),
-        (new(@"^Backing up Reference ESDs", RegexOptions.IgnoreCase), "Referenz-ESDs sichern"),
-        (new(@"^Creating Cumulative Update MSU", RegexOptions.IgnoreCase), "Kumulatives Update (MSU) erstellen"),
-        (new(@"^Creating Setup Media Layout", RegexOptions.IgnoreCase), "Setup-Medienstruktur erstellen"),
-        (new(@"^Creating winre\.wim", RegexOptions.IgnoreCase), "WinRE (winre.wim) erstellen"),
-        (new(@"^Adding winre\.wim to (.+)", RegexOptions.IgnoreCase), "WinRE in $1 einfügen"),
-        (new(@"^Creating Edition:\s*(.+)", RegexOptions.IgnoreCase), "Edition erzeugen: $1"),
-        (new(@"^Creating ISO", RegexOptions.IgnoreCase), "ISO erstellen"),
-        (new(@"^Creating (\S+)", RegexOptions.IgnoreCase), "$1 erstellen"),
-        (new(@"^Rebuilding (\S+)", RegexOptions.IgnoreCase), "$1 neu aufbauen"),
-        (new(@"^Updating (\S+) registry", RegexOptions.IgnoreCase), "Registrierung von $1 aktualisieren"),
-        (new(@"^Updating (\S+) / 1 image", RegexOptions.IgnoreCase), "$1 aktualisieren (1 Image)"),
-        (new(@"^Updating (\S+) / (\d+) image", RegexOptions.IgnoreCase), "$1 aktualisieren ($2 Images)"),
-        (new(@"^Servicing Index:\s*(\d+)", RegexOptions.IgnoreCase), "Image-Index $1 bearbeiten"),
-        (new(@"^Remounting image", RegexOptions.IgnoreCase), "Image erneut einbinden"),
-        (new(@"^Adding Defender update", RegexOptions.IgnoreCase), "Defender-Update integrieren"),
-        (new(@"^Adding LCU for (.+)", RegexOptions.IgnoreCase), "Kumulatives Update für $1 integrieren"),
-        (new(@"^Adding LCU (.+)", RegexOptions.IgnoreCase), "Kumulatives Update integrieren: $1"),
-        (new(@"^Adding Microsoft Edge", RegexOptions.IgnoreCase), "Microsoft Edge integrieren"),
-        (new(@"^Adding Apps", RegexOptions.IgnoreCase), "Store-Apps integrieren"),
-        (new(@"^Adding Updates", RegexOptions.IgnoreCase), "Updates integrieren"),
-        (new(@"^Adding Drivers", RegexOptions.IgnoreCase), "Treiber integrieren"),
-        (new(@"^Adding setup dynamic update", RegexOptions.IgnoreCase), "Setup-Updates integrieren"),
-        (new(@"^Adding updates files to ISO", RegexOptions.IgnoreCase), "Update-Dateien ins ISO übernehmen"),
-        (new(@"^Checking LCU MumX version", RegexOptions.IgnoreCase), "Version des kumulativen Updates prüfen"),
-        (new(@"^Running DISM Cleanup", RegexOptions.IgnoreCase), "DISM-Bereinigung"),
-        (new(@"^Processing NetFx3", RegexOptions.IgnoreCase), ".NET Framework 3.5 integrieren"),
-        (new(@"^Parsing Apps CompDB", RegexOptions.IgnoreCase), "App-Katalog auswerten"),
-        (new(@"^Deleting Source Edition", RegexOptions.IgnoreCase), "Quell-Editionen entfernen"),
-        (new(@"^Removing temporary files", RegexOptions.IgnoreCase), "Temporäre Dateien entfernen"),
-        (new(@"^Sorting Edition", RegexOptions.IgnoreCase), "Editionen sortieren"),
-        (new(@"^Converting (\S+) to (\S+)", RegexOptions.IgnoreCase), "$1 → $2 (ESD-Kompression)"),
-        (new(@"^Splitting (\S+) into (\S+)", RegexOptions.IgnoreCase), "$1 aufteilen ($2)"),
+        (new(@"^Detecting UUP editions files", RegexOptions.IgnoreCase), "phase-detect-editions"),
+        (new(@"^Checking UUP Info", RegexOptions.IgnoreCase), "phase-check-info"),
+        (new(@"^Preparing Reference ESDs", RegexOptions.IgnoreCase), "phase-prepare-ref"),
+        (new(@"^Backing up Reference ESDs", RegexOptions.IgnoreCase), "phase-backup-ref"),
+        (new(@"^Creating Cumulative Update MSU", RegexOptions.IgnoreCase), "phase-create-msu"),
+        (new(@"^Creating Setup Media Layout", RegexOptions.IgnoreCase), "phase-setup-layout"),
+        (new(@"^Creating winre\.wim", RegexOptions.IgnoreCase), "phase-create-winre"),
+        (new(@"^Adding winre\.wim to (.+)", RegexOptions.IgnoreCase), "phase-add-winre"),
+        (new(@"^Creating Edition:\s*(.+)", RegexOptions.IgnoreCase), "phase-create-edition"),
+        (new(@"^Creating ISO", RegexOptions.IgnoreCase), "phase-create-iso"),
+        (new(@"^Creating (\S+)", RegexOptions.IgnoreCase), "phase-create"),
+        (new(@"^Rebuilding (\S+)", RegexOptions.IgnoreCase), "phase-rebuild"),
+        (new(@"^Updating (\S+) registry", RegexOptions.IgnoreCase), "phase-update-registry"),
+        (new(@"^Updating (\S+) / 1 image", RegexOptions.IgnoreCase), "phase-update-1"),
+        (new(@"^Updating (\S+) / (\d+) image", RegexOptions.IgnoreCase), "phase-update-n"),
+        (new(@"^Servicing Index:\s*(\d+)", RegexOptions.IgnoreCase), "phase-servicing-index"),
+        (new(@"^Remounting image", RegexOptions.IgnoreCase), "phase-remount"),
+        (new(@"^Adding Defender update", RegexOptions.IgnoreCase), "phase-defender"),
+        (new(@"^Adding LCU for (.+)", RegexOptions.IgnoreCase), "phase-lcu-for"),
+        (new(@"^Adding LCU (.+)", RegexOptions.IgnoreCase), "phase-lcu"),
+        (new(@"^Adding Microsoft Edge", RegexOptions.IgnoreCase), "phase-edge"),
+        (new(@"^Adding Apps", RegexOptions.IgnoreCase), "phase-apps"),
+        (new(@"^Adding Updates", RegexOptions.IgnoreCase), "phase-updates"),
+        (new(@"^Adding Drivers", RegexOptions.IgnoreCase), "phase-drivers"),
+        (new(@"^Adding setup dynamic update", RegexOptions.IgnoreCase), "phase-setup-du"),
+        (new(@"^Adding updates files to ISO", RegexOptions.IgnoreCase), "phase-iso-updates"),
+        (new(@"^Checking LCU MumX version", RegexOptions.IgnoreCase), "phase-lcu-version"),
+        (new(@"^Running DISM Cleanup", RegexOptions.IgnoreCase), "phase-dism-cleanup"),
+        (new(@"^Processing NetFx3", RegexOptions.IgnoreCase), "phase-netfx3"),
+        (new(@"^Parsing Apps CompDB", RegexOptions.IgnoreCase), "phase-apps-compdb"),
+        (new(@"^Deleting Source Edition", RegexOptions.IgnoreCase), "phase-delete-source"),
+        (new(@"^Removing temporary files", RegexOptions.IgnoreCase), "phase-remove-temp"),
+        (new(@"^Sorting Edition", RegexOptions.IgnoreCase), "phase-sort-editions"),
+        (new(@"^Converting (\S+) to (\S+)", RegexOptions.IgnoreCase), "phase-convert-esd"),
+        (new(@"^Splitting (\S+) into (\S+)", RegexOptions.IgnoreCase), "phase-split"),
     ];
 
     private static string Translate(string text)
     {
         text = text.Replace("{s}", "s").Replace("{", "").Replace("}", "");
-        foreach (var (pattern, replacement) in Translations)
+        foreach (var (pattern, key) in Translations)
         {
             var m = pattern.Match(text);
             if (m.Success)
             {
-                return m.Result(replacement).Trim();
+                return m.Result(Localizer.T(key)).Trim();
             }
         }
 

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using UUDumpBuilder.Core.Sandbox;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.App.Services;
 
@@ -22,7 +23,7 @@ public static class SandboxBuild
         error = null;
         if (!WindowsSandbox.IsAvailable)
         {
-            error = "Die Windows-Sandbox ist nicht installiert (Windows-Features → „Windows-Sandbox“).";
+            error = Localizer.T("ui-sandbox-missing");
             return false;
         }
 
@@ -47,6 +48,7 @@ public static class SandboxBuild
                 OutputDirectory = hostOutputDirectory,
                 DotnetRoot = WindowsSandbox.FindDotnetRoot(appDir),
                 MemoryMb = memoryMb,
+                UiLanguage = Localizer.Language,
             };
             var wsb = Path.Combine(hostOutputDirectory, ConfigFileName);
             File.WriteAllText(wsb, WindowsSandbox.CreateConfiguration(settings, Path.GetFileName(Environment.ProcessPath!)));
@@ -56,7 +58,7 @@ public static class SandboxBuild
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            error = $"Sandbox konnte nicht gestartet werden: {ex.Message}";
+            error = Localizer.T("ui-sandbox-failed", ex.Message);
             return false;
         }
     }

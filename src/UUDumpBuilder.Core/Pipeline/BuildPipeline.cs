@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using UUDumpBuilder.Core.Logging;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Pipeline;
 
@@ -92,7 +93,7 @@ public sealed class BuildPipeline(IReadOnlyList<IBuildStep> steps)
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                context.Log.Log(LogLevel.Warning, "app", step.Id, $"Abgebrochen: {step.Title}");
+                context.Log.Log(LogLevel.Warning, "app", step.Id, Localizer.T("pipeline-canceled", step.Title));
                 Raise(step, StepState.Canceled, sw.Elapsed, null);
                 return false;
             }

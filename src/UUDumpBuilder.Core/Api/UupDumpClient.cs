@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using UUDumpBuilder.Core.Models;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Api;
 
@@ -192,7 +193,7 @@ public sealed class UupDumpClient
             catch (UupDumpApiException ex) when (IsRateLimit(ex) && attempt < RetryDelays.Count)
             {
                 var delay = RetryDelays[attempt];
-                Waiting?.Invoke($"{endpoint}: Rate-Limit, neuer Versuch in {delay.TotalSeconds:N0} s ({attempt + 1}/{RetryDelays.Count})");
+                Waiting?.Invoke(Localizer.T("api-rate-limit-retry", endpoint, delay.TotalSeconds, attempt + 1, RetryDelays.Count));
                 await Task.Delay(delay, ct);
             }
         }
@@ -235,14 +236,14 @@ public sealed class UupDumpClient
         }
         catch (JsonException)
         {
-            throw new UupDumpApiException($"Ungültige Antwort von {endpoint} (HTTP {(int)resp.StatusCode}).", resp.StatusCode);
+            throw new UupDumpApiException(Localizer.T("api-invalid-response", endpoint, (int)resp.StatusCode), resp.StatusCode);
         }
 
         if (!resp.IsSuccessStatusCode || (doc.RootElement.TryGetProperty("response", out var r) && r.TryGetProperty("error", out _)))
         {
             var err = doc.RootElement.TryGetProperty("response", out var rr) ? Str(rr, "error") : null;
             doc.Dispose();
-            var hint = resp.StatusCode == HttpStatusCode.TooManyRequests ? " (Rate-Limit, bitte kurz warten)" : "";
+            var hint = resp.StatusCode == HttpStatusCode.TooManyRequests ? Localizer.T("api-rate-limit-hint") : "";
             throw new UupDumpApiException($"{endpoint}: {err ?? resp.ReasonPhrase}{hint}", resp.StatusCode);
         }
 

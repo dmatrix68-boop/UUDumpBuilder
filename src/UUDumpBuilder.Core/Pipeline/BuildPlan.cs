@@ -4,6 +4,7 @@ using UUDumpBuilder.Core.Config;
 using UUDumpBuilder.Core.Downloads;
 using UUDumpBuilder.Core.Logging;
 using UUDumpBuilder.Core.Models;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Pipeline;
 
@@ -51,15 +52,15 @@ public static class BuildPlan
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return "Bitte einen Arbeitsordner angeben.";
+            return Localizer.T("workdir-empty");
         }
 
         if (path.Contains(' '))
         {
-            return "Der Arbeitsordner darf keine Leerzeichen enthalten (Einschränkung des Converters).";
+            return Localizer.T("workdir-spaces");
         }
 
-        return Path.IsPathFullyQualified(path) ? null : "Bitte einen vollständigen Pfad angeben, z. B. C:\\UUDumpBuilder.";
+        return Path.IsPathFullyQualified(path) ? null : Localizer.T("workdir-relative");
     }
 
     public static bool IsAdministrator()
@@ -73,7 +74,7 @@ public static class BuildPlan
 public sealed class FetchFileListStep(BuildRequest request, UupDumpClient api) : IBuildStep
 {
     public string Id => "files";
-    public string Title => "Dateiliste von UUP dump holen";
+    public string Title => Localizer.T("step-files");
     public double Weight => 1;
 
     public async Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct)
@@ -92,42 +93,42 @@ public sealed class FetchFileListStep(BuildRequest request, UupDumpClient api) :
 
     private async Task RunCoreAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct)
     {
-        progress.Report(new StepProgress(null, "Hauptpaket …"));
+        progress.Report(new StepProgress(null, Localizer.T("files-main")));
         var main = await api.GetFilesAsync(request.Build.Uuid, request.Language, request.Editions, ct);
-        context.Log.Log(LogLevel.Info, "api", Id, $"{main.UpdateName}: {main.Files.Count} Dateien, {main.TotalSize / 1073741824.0:N2} GiB");
+        context.Log.Log(LogLevel.Info, "api", Id, Localizer.T("files-summary", main.UpdateName, main.Files.Count, main.TotalSize / 1073741824.0));
 
         var files = main.Files.ToList();
         if (!request.DownloadOnly && !request.Options.SkipApps)
         {
-            progress.Report(new StepProgress(0.5, "Store-Apps …"));
+            progress.Report(new StepProgress(0.5, Localizer.T("files-apps-progress")));
             try
             {
                 var apps = await api.GetFilesAsync(request.Build.Uuid, "neutral", ["app"], ct);
                 var known = files.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var added = apps.Files.Where(f => known.Add(f.Name)).ToList();
                 files.AddRange(added);
-                context.Log.Log(LogLevel.Info, "api", Id, $"Store-Apps: {added.Count} Dateien, {added.Sum(f => f.Size) / 1073741824.0:N2} GiB");
+                context.Log.Log(LogLevel.Info, "api", Id, Localizer.T("files-apps", added.Count, added.Sum(f => f.Size) / 1073741824.0));
             }
             catch (UupDumpApiException ex)
             {
                 // Ältere Builds haben kein separates App-Paket.
-                context.Log.Log(LogLevel.Warning, "api", Id, $"Keine separaten Store-Apps: {ex.Message}");
+                context.Log.Log(LogLevel.Warning, "api", Id, Localizer.T("files-no-apps", ex.Message));
             }
         }
 
         if (files.Count == 0)
         {
-            throw new InvalidOperationException("Die API hat keine Dateien geliefert.");
+            throw new InvalidOperationException(Localizer.T("files-none"));
         }
 
         var expiring = files.Where(f => f.Expires is { } e && e < DateTimeOffset.Now.AddMinutes(30)).ToList();
         if (expiring.Count > 0)
         {
-            context.Log.Log(LogLevel.Warning, "api", Id, $"{expiring.Count} Links laufen in weniger als 30 Minuten ab.");
+            context.Log.Log(LogLevel.Warning, "api", Id, Localizer.T("files-expiring", expiring.Count));
         }
 
         context.Items[BuildPlan.FileSetKey] = files;
-        progress.Report(new StepProgress(1, $"{files.Count} Dateien, {files.Sum(f => f.Size) / 1073741824.0:N2} GiB"));
+        progress.Report(new StepProgress(1, Localizer.T("files-count", files.Count, files.Sum(f => f.Size) / 1073741824.0)));
     }
 }
 
@@ -135,17 +136,17 @@ public sealed class FetchFileListStep(BuildRequest request, UupDumpClient api) :
 public sealed class DownloadUupStep(Aria2Options? options = null) : IBuildStep
 {
     public string Id => "download";
-    public string Title => "UUP-Set herunterladen (aria2)";
+    public string Title => Localizer.T("step-download");
     public double Weight => 45;
 
     public async Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct)
     {
         if (!context.Items.TryGetValue(BuildPlan.FileSetKey, out var o) || o is not IReadOnlyList<UupFile> files)
         {
-            throw new InvalidOperationException("Keine Dateiliste vorhanden.");
+            throw new InvalidOperationException(Localizer.T("download-no-list"));
         }
 
-        progress.Report(new StepProgress(null, "aria2 vorbereiten …"));
+        progress.Report(new StepProgress(null, Localizer.T("download-prepare")));
         var aria2 = await new ToolProvisioner().EnsureAsync(ToolProvisioner.Aria2, context.Log, Id, ct);
         await new Aria2Downloader(aria2, options).DownloadAsync(
             files, Path.Combine(context.WorkDirectory, BuildPlan.UupFolder), context.Log, Id, progress, ct);
@@ -156,7 +157,7 @@ public sealed class DownloadUupStep(Aria2Options? options = null) : IBuildStep
 public sealed class PrepareConverterStep : IBuildStep
 {
     public string Id => "converter";
-    public string Title => "Converter bereitstellen";
+    public string Title => Localizer.T("step-converter");
     public double Weight => 1;
 
     public async Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct)
@@ -164,7 +165,7 @@ public sealed class PrepareConverterStep : IBuildStep
         if (!BuildPlan.IsAdministrator())
         {
             throw new UnauthorizedAccessException(
-                "Für die Konvertierung sind Administratorrechte nötig. Bitte UUDumpBuilder als Administrator starten – die Downloads bleiben erhalten.");
+                Localizer.T("converter-needs-admin"));
         }
 
         progress.Report(new StepProgress(null));
