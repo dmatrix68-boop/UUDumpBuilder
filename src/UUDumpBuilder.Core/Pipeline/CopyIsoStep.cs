@@ -1,4 +1,5 @@
 using UUDumpBuilder.Core.Logging;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Pipeline;
 
@@ -9,7 +10,7 @@ namespace UUDumpBuilder.Core.Pipeline;
 public sealed class CopyIsoStep(string outputDirectory, string? displayPath = null) : IBuildStep
 {
     public string Id => "copyiso";
-    public string Title => "ISO in den Ausgabeordner kopieren";
+    public string Title => Localizer.T("step-copyiso");
     public double Weight => 3;
 
     public async Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct)
@@ -17,7 +18,7 @@ public sealed class CopyIsoStep(string outputDirectory, string? displayPath = nu
         var isos = Directory.GetFiles(context.WorkDirectory, "*.iso", SearchOption.TopDirectoryOnly);
         if (isos.Length == 0)
         {
-            throw new FileNotFoundException($"Im Arbeitsordner {context.WorkDirectory} wurde kein ISO gefunden.");
+            throw new FileNotFoundException(Localizer.T("copyiso-none", context.WorkDirectory));
         }
 
         Directory.CreateDirectory(outputDirectory);
@@ -46,7 +47,7 @@ public sealed class CopyIsoStep(string outputDirectory, string? displayPath = nu
         }
 
         context.Log.Log(LogLevel.Success, "app", Id,
-            $"ISO liegt im Ausgabeordner{(displayPath is null ? "" : $" ({displayPath})")}. Die Sandbox kann jetzt geschlossen werden.");
+            Localizer.T("copyiso-done", displayPath is null ? "" : $" ({displayPath})"));
         progress.Report(new StepProgress(1, $"{isos.Length} ISO, {total / 1073741824.0:N2} GiB"));
     }
 }

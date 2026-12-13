@@ -3,6 +3,7 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:UUDumpBuilder.App.Views"
+                 xmlns:l="clr-namespace:UUDumpBuilder.App"
                  Title="UUDumpBuilder"
                  Icon="pack://application:,,,/Assets/app.ico"
                  Width="1400" Height="900" MinWidth="1000" MinHeight="650"
@@ -34,34 +35,41 @@
                            Appearance="{Binding PageIndex, Converter={StaticResource IndexToAppearance}, ConverterParameter=2}"
                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                            Padding="12,10"
-                           Icon="{ui:SymbolIcon Info24}" Content="Über" />
+                           Icon="{ui:SymbolIcon Info24}" Content="{l:Loc Key=ui-nav-about}" />
+
+                <!-- Sprache der Oberfläche: Wechsel gilt nach einem Neustart (Auswahl wird übernommen) -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,0,0,6" ToolTip="{l:Loc Key=ui-nav-language-tip}">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Globe24" Margin="12,0,8,0" VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{Binding Languages}" SelectedValue="{Binding UiLanguage}"
+                              SelectedValuePath="Code" DisplayMemberPath="Name" />
+                </DockPanel>
 
                 <!-- Adminstatus: ohne Rechte ein Neustart-Button, mit Rechten ein Hinweis -->
                 <ui:Button DockPanel.Dock="Bottom" Margin="0,0,0,6"
                            Command="{Binding RestartAsAdminCommand}"
                            Visibility="{Binding IsAdmin, Converter={StaticResource InvertBoolToVisibility}}"
                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,10"
-                           Icon="{ui:SymbolIcon ShieldKeyhole24}" Content="Admin-Neustart"
-                           ToolTip="Als Administrator neu starten – für die Konvertierung zum ISO nötig. Die aktuelle Auswahl wird übernommen." />
+                           Icon="{ui:SymbolIcon ShieldKeyhole24}" Content="{l:Loc Key=ui-nav-admin-restart}"
+                           ToolTip="{l:Loc Key=ui-nav-admin-restart-tip}" />
                 <Border DockPanel.Dock="Bottom" Margin="0,0,0,6" Padding="12,8" CornerRadius="6"
                         Background="{DynamicResource ControlFillColorDefaultBrush}"
                         Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibility}}"
-                        ToolTip="UUDumpBuilder läuft mit Administratorrechten – Konvertierung zum ISO möglich.">
+                        ToolTip="{l:Loc Key=ui-nav-admin-tip}">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="ShieldCheckmark24" Foreground="#FF6CCB5F" Margin="0,0,8,0" />
-                        <TextBlock Text="Administrator" VerticalAlignment="Center" />
+                        <TextBlock Text="{l:Loc Key=ui-nav-admin}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
                 <ui:Button DockPanel.Dock="Top" Command="{Binding ShowSelectionCommand}"
                            Appearance="{Binding PageIndex, Converter={StaticResource IndexToAppearance}, ConverterParameter=0}"
                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                            Padding="12,10" Margin="0,0,0,6"
-                           Icon="{ui:SymbolIcon Options24}" Content="Auswahl" />
+                           Icon="{ui:SymbolIcon Options24}" Content="{l:Loc Key=ui-nav-selection}" />
                 <ui:Button DockPanel.Dock="Top" Command="{Binding ShowBuildCommand}"
                            Appearance="{Binding PageIndex, Converter={StaticResource IndexToAppearance}, ConverterParameter=1}"
                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                            Padding="12,10"
-                           Icon="{ui:SymbolIcon Play24}" Content="Build" />
+                           Icon="{ui:SymbolIcon Play24}" Content="{l:Loc Key=ui-nav-build}" />
             </DockPanel>
 
             <!-- Seiten -->

@@ -18,6 +18,9 @@ public sealed record SandboxSettings
     /// <summary>Arbeitsspeicher der Sandbox in MB. 25000 reicht für die ESD-Kompression.</summary>
     public int MemoryMb { get; init; } = WindowsSandbox.DefaultMemoryMb;
 
+    /// <summary>Sprache der Oberfläche in der Sandbox („de“/„en“, Startargument „--lang“); null = Sprache der Sandbox.</summary>
+    public string? UiLanguage { get; init; }
+
     /// <summary>Name der Zustandsdatei im Ausgabeordner.</summary>
     public string StateFileName { get; init; } = WindowsSandbox.StateFileName;
 }
@@ -31,6 +34,9 @@ public static class WindowsSandbox
     public const int DefaultMemoryMb = 25000;
     public const string StateFileName = "sandbox-state.json";
     public const string StateArgument = "--sandbox-state";
+
+    /// <summary>Startargument für die Sprache der Oberfläche (z. B. „--lang en“).</summary>
+    public const string LanguageArgument = "--lang";
 
     /// <summary>Pfade innerhalb der Sandbox.</summary>
     public const string SandboxRoot = @"C:\UUDumpBuilder";
@@ -84,6 +90,10 @@ public static class WindowsSandbox
 
         var command = $"\"{Path.Combine(SandboxAppDirectory, appExeName)}\" {StateArgument} " +
                       $"\"{Path.Combine(SandboxOutputDirectory, settings.StateFileName)}\"";
+        if (settings.UiLanguage is { } lang)
+        {
+            command += $" {LanguageArgument} {lang}";
+        }
 
         var doc = new XElement("Configuration",
             new XElement("vGPU", "Disable"),

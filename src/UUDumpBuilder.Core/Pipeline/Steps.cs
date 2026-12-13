@@ -3,6 +3,7 @@ using UUDumpBuilder.Core.Config;
 using UUDumpBuilder.Core.Logging;
 using UUDumpBuilder.Core.Processes;
 using UUDumpBuilder.Core.Wim;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Pipeline;
 
@@ -10,7 +11,7 @@ namespace UUDumpBuilder.Core.Pipeline;
 public sealed class WriteConfigStep(ConvertOptions options) : IBuildStep
 {
     public string Id => "config";
-    public string Title => "Konfiguration schreiben";
+    public string Title => Localizer.T("step-config");
     public double Weight => 1;
 
     public async Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct)
@@ -32,7 +33,7 @@ public sealed class ConverterStep(ConvertOptions? options = null, int? build = n
     public const int LcuWinReLastSupportedBuild = 26051;
 
     public string Id => "convert";
-    public string Title => "UUP → ISO konvertieren";
+    public string Title => Localizer.T("step-convert");
     public double Weight => 50;
 
     /// <summary>Hauptnummer aus „29716.1013“, sonst null.</summary>
@@ -44,7 +45,7 @@ public sealed class ConverterStep(ConvertOptions? options = null, int? build = n
         var script = Path.Combine(context.WorkDirectory, "convert-UUP.cmd");
         if (!File.Exists(script))
         {
-            throw new FileNotFoundException("convert-UUP.cmd fehlt im Arbeitsverzeichnis (Converter noch nicht entpackt).", script);
+            throw new FileNotFoundException(Localizer.T("convert-script-missing"), script);
         }
 
         var environment = new Dictionary<string, string>();
@@ -52,7 +53,7 @@ public sealed class ConverterStep(ConvertOptions? options = null, int? build = n
         if (options is { LcuWinRE: true, SkipWinRE: false } && build > LcuWinReLastSupportedBuild)
         {
             context.Log.Log(LogLevel.Warning, "app", Id,
-                $"„LCU auch in WinRE“ wird ab Build {LcuWinReLastSupportedBuild + 1} vom Converter nicht unterstützt – WinRE erhält nur das SafeOS-Update, das LCU nur boot.wim.");
+                Localizer.T("convert-lcu-winre-unsupported", LcuWinReLastSupportedBuild + 1));
         }
 
         await RunWithTrackerAsync(
@@ -78,25 +79,25 @@ public sealed class ConverterStep(ConvertOptions? options = null, int? build = n
         var adk = DismSelection.AdkDismVersion();
         if (adk is null)
         {
-            context.Log.Log(LogLevel.Info, "app", Id, $"DISM: System {system} (kein Windows ADK installiert)");
+            context.Log.Log(LogLevel.Info, "app", Id, Localizer.T("dism-system-noadk", system));
             return;
         }
 
         if (options?.UseSystemDism == false)
         {
-            context.Log.Log(LogLevel.Info, "app", Id, $"DISM: Windows ADK {adk} (System-DISM {system} abgewählt)");
+            context.Log.Log(LogLevel.Info, "app", Id, Localizer.T("dism-adk", adk, system));
             return;
         }
 
         if (DismSelection.PatchScript(script))
         {
             environment[DismSelection.SwitchVariable] = "1";
-            context.Log.Log(LogLevel.Info, "app", Id, $"DISM: System {system} (Windows ADK {adk} wird nicht verwendet)");
+            context.Log.Log(LogLevel.Info, "app", Id, Localizer.T("dism-system", system, adk));
         }
         else
         {
             context.Log.Log(LogLevel.Warning, "app", Id,
-                $"DISM: Stelle für die ADK-Erkennung in convert-UUP.cmd nicht gefunden – der Converter nimmt die ADK-DISM {adk}.");
+                Localizer.T("dism-patch-failed", adk));
         }
     }
 
@@ -118,12 +119,12 @@ public sealed class ConverterStep(ConvertOptions? options = null, int? build = n
 
             lastReport = now;
             var phases = tracker.Snapshot(now);
-            var detail = tracker.Current ?? (finished ? $"{phases.Count} Phasen" : "läuft …");
+            var detail = tracker.Current ?? (finished ? Localizer.T("convert-phases-done", phases.Count) : Localizer.T("convert-running"));
             progress.Report(new StepProgress(tracker.Fraction, detail, null, phases));
         }
 
         // Alle geplanten Phasen sofort zeigen, damit man sieht, was noch kommt.
-        progress.Report(new StepProgress(0, "startet …", null, tracker.Snapshot(DateTimeOffset.Now)));
+        progress.Report(new StepProgress(0, Localizer.T("convert-starting"), null, tracker.Snapshot(DateTimeOffset.Now)));
         var exit = await run(line =>
         {
             lock (gate)
@@ -145,7 +146,7 @@ public sealed class ConverterStep(ConvertOptions? options = null, int? build = n
 
         if (exit != 0)
         {
-            throw new InvalidOperationException($"convert-UUP.cmd endete mit Code {exit}.");
+            throw new InvalidOperationException(Localizer.T("convert-exit-code", exit));
         }
     }
 }
@@ -188,11 +189,11 @@ public sealed class SimulatedStep(string id, string title, double weight, TimeSp
 
     public static IReadOnlyList<IBuildStep> DemoSteps() =>
     [
-        new SimulatedStep("api", "Dateiliste von UUP dump holen", 2, TimeSpan.FromSeconds(2), "api",
-            "GET get.php?id=…&lang=de-de&edition=PROFESSIONAL", "152 Dateien, 11,57 GiB"),
-        new SimulatedStep("download", "UUP-Set herunterladen (aria2)", 35, TimeSpan.FromSeconds(12), "aria2",
+        new SimulatedStep("api", Localizer.T("step-files"), 2, TimeSpan.FromSeconds(2), "api",
+            "GET get.php?id=…&lang=de-de&edition=PROFESSIONAL", Localizer.T("files-count", 152, 11.57)),
+        new SimulatedStep("download", Localizer.T("step-download"), 35, TimeSpan.FromSeconds(12), "aria2",
             "[#1] Microsoft-Windows-Client-Features-Package.esd 34 MiB/s", "[#2] Core_de-de.esd 41 MiB/s",
-            "WARN: Verbindung zurückgesetzt, neuer Versuch (1/5)", "[#5] Windows11.0-KB-…-x64.msu 38 MiB/s", "Download abgeschlossen, SHA-1 geprüft"),
+            Localizer.T("demo-retry"), "[#5] Windows11.0-KB-…-x64.msu 38 MiB/s", Localizer.T("demo-download-done")),
         new SimulatedConverterStep(),
     ];
 }
@@ -204,7 +205,7 @@ public sealed class SimulatedStep(string id, string title, double weight, TimeSp
 public sealed class SimulatedConverterStep : IBuildStep
 {
     public string Id => "convert";
-    public string Title => "UUP → ISO konvertieren";
+    public string Title => Localizer.T("step-convert");
     public double Weight => 50;
 
     public Task RunAsync(BuildContext context, IProgress<StepProgress> progress, CancellationToken ct) =>

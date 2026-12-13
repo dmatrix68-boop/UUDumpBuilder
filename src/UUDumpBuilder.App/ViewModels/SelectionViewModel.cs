@@ -12,6 +12,7 @@ using UUDumpBuilder.App.Services;
 using System.IO;
 using System.Windows;
 using UUDumpBuilder.Core.Sandbox;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.App.ViewModels;
 
@@ -29,6 +30,9 @@ public partial class SelectableItem : ObservableObject
 
     /// <summary>Nur bei virtuellen Editionen: benötigte Basis-Edition.</summary>
     public string? Requires { get; }
+
+    /// <summary>„benötigt PROFESSIONAL“ bzw. „requires PROFESSIONAL“, sonst leer.</summary>
+    public string RequiresText => Requires is null ? "" : Localizer.T("ui-sel-requires", Requires);
 
     [ObservableProperty]
     private bool _isSelected;
@@ -58,11 +62,11 @@ public partial class SelectionViewModel : ObservableObject
     // ── Schritt 1: Build ─────────────────────────────────────────────
     public IReadOnlyList<ChannelOption> Channels { get; } =
     [
-        new(ReleaseChannel.Retail, "Public Release", "Aktueller Build für normale Nutzer"),
-        new(ReleaseChannel.ReleasePreview, "Release Preview", "Zuverlässige Vorschau der nächsten Version"),
-        new(ReleaseChannel.Beta, "Beta Channel", "Neue Funktionen, für Early Adopter"),
-        new(ReleaseChannel.Dev, "Experimental Channel", "Weniger stabil, für Enthusiasten"),
-        new(ReleaseChannel.Canary, "Future Platforms", "Instabil, Plattformänderungen"),
+        new(ReleaseChannel.Retail, ReleaseChannel.Retail.DisplayName(), Localizer.T("ui-channel-retail")),
+        new(ReleaseChannel.ReleasePreview, ReleaseChannel.ReleasePreview.DisplayName(), Localizer.T("ui-channel-release-preview")),
+        new(ReleaseChannel.Beta, ReleaseChannel.Beta.DisplayName(), Localizer.T("ui-channel-beta")),
+        new(ReleaseChannel.Dev, ReleaseChannel.Dev.DisplayName(), Localizer.T("ui-channel-dev")),
+        new(ReleaseChannel.Canary, ReleaseChannel.Canary.DisplayName(), Localizer.T("ui-channel-canary")),
     ];
 
     public IReadOnlyList<VersionPreset> VersionPresets { get; } = VersionCatalog.All;
@@ -122,12 +126,15 @@ public partial class SelectionViewModel : ObservableObject
             var editions = EditionItems.Where(e => e.IsSelected).Select(e => e.DisplayName)
                 .Concat(VirtualEditionItems.Where(e => e.IsSelected).Select(e => e.DisplayName))
                 .ToList();
-            var size = FileSet is { } fs ? $"{fs.TotalSize / 1073741824.0:N2} GiB ({fs.Files.Count} Dateien)" : "– (Dateiliste noch nicht abgefragt)";
-            return $"Build:     {SelectedBuild?.Title ?? "–"}\n" +
-                   $"Sprache:   {SelectedLanguage?.DisplayName ?? "–"}\n" +
-                   $"Editionen: {(editions.Count > 0 ? string.Join(", ", editions) : "–")}\n" +
-                   $"Download:  {size}\n" +
-                   $"Format:    {(Options.Wim2Esd ? "ESD (wimlib, solid)" : "WIM")}";
+            var size = FileSet is { } fs
+                ? Localizer.T("ui-sum-size", fs.TotalSize / 1073741824.0, fs.Files.Count)
+                : Localizer.T("ui-sum-size-unknown");
+            return Localizer.T("ui-summary",
+                SelectedBuild?.Title ?? "–",
+                SelectedLanguage?.DisplayName ?? "–",
+                editions.Count > 0 ? string.Join(", ", editions) : "–",
+                size,
+                Options.Wim2Esd ? "ESD (wimlib, solid)" : "WIM");
         }
     }
 
@@ -138,8 +145,8 @@ public partial class SelectionViewModel : ObservableObject
         SelectedPreset = null;
         ShowBuilds(await _api.FetchLatestAsync(channel, Arch));
         StatusMessage = SelectedBuild is null
-            ? $"Kein {channel.DisplayName()}-Build für {ArchName} gefunden."
-            : $"Neuester {channel.DisplayName()}-Build ({ArchName}): {SelectedBuild.Title}";
+            ? Localizer.T("ui-status-no-latest", channel.DisplayName(), ArchName)
+            : Localizer.T("ui-status-latest", channel.DisplayName(), ArchName, SelectedBuild.Title);
     });
 
     /// <summary>Freie Suche in der Datenbank (Titel oder Build-Nummer), gefiltert nach Architektur, neueste zuerst.</summary>
@@ -152,7 +159,7 @@ public partial class SelectionViewModel : ObservableObject
             .Where(b => string.IsNullOrEmpty(b.Arch) || b.Arch.Equals(Arch.ToApiArch(), StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(b => Version.TryParse(b.Build, out var v) ? v : new Version(0, 0))
             .Take(200));
-        StatusMessage = $"{Builds.Count} Builds ({ArchName}) für „{SearchText}“.";
+        StatusMessage = Localizer.T("ui-status-search", Builds.Count, ArchName, SearchText);
     });
 
     /// <summary>Alle Builds einer Version (z. B. „Windows 11 26H2 Experimental“ → 26340.x), neueste zuerst.</summary>
@@ -163,8 +170,8 @@ public partial class SelectionViewModel : ObservableObject
         SearchText = preset.BuildPrefix;
         ShowBuilds(await _api.ListVersionAsync(preset, Arch));
         StatusMessage = SelectedBuild is null
-            ? $"Keine Builds für {preset.Name} ({ArchName}) gefunden."
-            : $"{Builds.Count} Builds für {preset.Name} ({ArchName}), neuester: {SelectedBuild.Build}";
+            ? Localizer.T("ui-status-preset-none", preset.Name, ArchName)
+            : Localizer.T("ui-status-preset", Builds.Count, preset.Name, ArchName, SelectedBuild.Build);
     });
 
     /// <summary>Beim Wechsel der Architektur die gewählte Version gleich neu laden, sonst die Liste leeren.</summary>
@@ -185,7 +192,7 @@ public partial class SelectionViewModel : ObservableObject
         {
             Builds.Clear();
             SelectedBuild = null;
-            StatusMessage = $"Architektur {ArchName} gewählt – bitte Build neu holen oder suchen.";
+            StatusMessage = Localizer.T("ui-status-arch", ArchName);
         }
     }
 
@@ -208,19 +215,19 @@ public partial class SelectionViewModel : ObservableObject
     {
         if (SelectedBuild is null || SelectedLanguage is null)
         {
-            StatusMessage = "Bitte zuerst Build und Sprache wählen.";
+            StatusMessage = Localizer.T("ui-status-choose-build-lang");
             return;
         }
 
         var editions = SelectedBaseEditionCodes();
         if (editions.Count == 0)
         {
-            StatusMessage = "Bitte mindestens eine Edition wählen.";
+            StatusMessage = Localizer.T("ui-status-choose-edition");
             return;
         }
 
         FileSet = await _api.GetFilesAsync(SelectedBuild.Uuid, SelectedLanguage.Code, editions);
-        StatusMessage = "Dateiliste aktualisiert.";
+        StatusMessage = Localizer.T("ui-status-filelist-updated");
     });
 
     // ── Build-Start ──────────────────────────────────────────────────
@@ -264,14 +271,14 @@ public partial class SelectionViewModel : ObservableObject
     {
         if (SelectedBuild is null || SelectedLanguage is null)
         {
-            StatusMessage = "Bitte zuerst Build und Sprache wählen.";
+            StatusMessage = Localizer.T("ui-status-choose-build-lang");
             return null;
         }
 
         var editions = SelectedBaseEditionCodes();
         if (editions.Count == 0)
         {
-            StatusMessage = "Bitte mindestens eine Edition wählen.";
+            StatusMessage = Localizer.T("ui-status-choose-edition");
             return null;
         }
 
@@ -329,7 +336,7 @@ public partial class SelectionViewModel : ObservableObject
 
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "Arbeitsordner wählen (Pfad ohne Leerzeichen)",
+            Title = Localizer.T("ui-browse-title"),
             InitialDirectory = string.IsNullOrEmpty(start) ? @"C:\" : start,
         };
         if (dialog.ShowDialog(Application.Current?.MainWindow) != true)
@@ -338,7 +345,7 @@ public partial class SelectionViewModel : ObservableObject
         }
 
         WorkDirectory = dialog.FolderName;
-        StatusMessage = BuildPlan.ValidateWorkDirectory(WorkDirectory) ?? $"Arbeitsordner: {WorkDirectory}";
+        StatusMessage = BuildPlan.ValidateWorkDirectory(WorkDirectory) ?? Localizer.T("ui-status-workdir", WorkDirectory);
     }
 
     private void UpdateDefenderHint()
@@ -352,11 +359,8 @@ public partial class SelectionViewModel : ObservableObject
         var scans = _defender.Scans(WorkDirectory);
         var folder = DefenderStatus.SuggestedExclusion(WorkDirectory);
         ShowDefenderHint = scans != false;
-        DefenderHintText = (scans == true
-                               ? $"Der Echtzeitschutz prüft jede Datei in {folder}."
-                               : $"Echtzeitschutz aktiv – ob {folder} ausgenommen ist, lässt sich ohne Adminrechte nicht prüfen.")
-                           + " Eine Ausnahme kann den Build deutlich beschleunigen; Dateien darin werden dann nicht mehr gescannt. "
-                           + "Befehl in einer PowerShell als Administrator ausführen – oder in der Sandbox bauen.";
+        DefenderHintText = Localizer.T(scans == true ? "ui-defender-scans" : "ui-defender-unknown", folder)
+                           + Localizer.T("ui-defender-advice");
     }
 
     [RelayCommand]
@@ -366,11 +370,11 @@ public partial class SelectionViewModel : ObservableObject
         try
         {
             Clipboard.SetText(command);
-            StatusMessage = $"Kopiert: {command}";
+            StatusMessage = Localizer.T("ui-status-copied", command);
         }
         catch (System.Runtime.InteropServices.COMException)
         {
-            StatusMessage = $"Zwischenablage belegt – Befehl: {command}";
+            StatusMessage = Localizer.T("ui-status-clipboard-busy", command);
         }
     }
 
@@ -413,6 +417,7 @@ public partial class SelectionViewModel : ObservableObject
     public async Task<bool> RestoreAsync(SelectionState state)
     {
         _restore = state;
+        _lastError = null;
         _restoreDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _suppressArchReload = true; // OnIsArm64Changed würde sonst die Liste leeren
         IsArm64 = state.IsArm64;
@@ -427,8 +432,8 @@ public partial class SelectionViewModel : ObservableObject
         _restore = null;
         var complete = finished && SelectedLanguage is not null && SelectedBaseEditionCodes().Count > 0;
         StatusMessage = complete
-            ? "Auswahl nach dem Neustart wiederhergestellt."
-            : $"Auswahl nur teilweise wiederhergestellt{(StatusMessage is { } m && m.StartsWith("Fehler") ? $" ({m})" : "")} – bitte prüfen und den Build erneut starten.";
+            ? Localizer.T("ui-status-restored")
+            : Localizer.T("ui-status-restored-partial", _lastError is { } m ? $" ({m})" : "");
         return complete;
     }
 
@@ -473,8 +478,8 @@ public partial class SelectionViewModel : ObservableObject
         ConverterStep.MajorBuild(SelectedBuild?.Build) is not { } b || b <= ConverterStep.LcuWinReLastSupportedBuild;
 
     public string LcuWinReToolTip => LcuWinReSupported
-        ? "Integriert das kumulative Update (LCU) zusätzlich in winre.wim (nur bis Build 26051)."
-        : $"Bei Build {SelectedBuild?.Build} nicht verfügbar: Der Converter integriert das LCU ab Build 26052 nur in boot.wim; WinRE erhält das SafeOS-Update.";
+        ? Localizer.T("ui-opt-lcu-winre-tip")
+        : Localizer.T("ui-opt-lcu-winre-unavailable", SelectedBuild?.Build);
 
     partial void OnSelectedBuildChanged(BuildInfo? value)
     {
@@ -572,6 +577,9 @@ public partial class SelectionViewModel : ObservableObject
         }
     }
 
+    /// <summary>Letzte Fehlermeldung aus <see cref="RunBusy"/> (für die Meldung nach einer Wiederherstellung).</summary>
+    private string? _lastError;
+
     private async Task RunBusy(Func<Task> action)
     {
         IsBusy = true;
@@ -581,7 +589,8 @@ public partial class SelectionViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Fehler: {ex.Message}";
+            _lastError = Localizer.T("ui-error", ex.Message);
+            StatusMessage = _lastError;
             _restoreDone?.TrySetResult(); // laufende Wiederherstellung nicht hängen lassen
         }
         finally

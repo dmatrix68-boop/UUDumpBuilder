@@ -12,6 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using UUDumpBuilder.Core.Logging;
 using UUDumpBuilder.Core.Pipeline;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.App.ViewModels;
 
@@ -127,7 +128,7 @@ public partial class BuildViewModel : ObservableObject, ILogSink
     private string? _speedText;
 
     [ObservableProperty]
-    private string _statusText = "Bereit";
+    private string _statusText = Localizer.T("ui-build-ready");
 
     [ObservableProperty]
     private bool _autoScroll = true;
@@ -167,7 +168,7 @@ public partial class BuildViewModel : ObservableObject, ILogSink
         var dlg = new SaveFileDialog
         {
             FileName = $"UUDumpBuilder_{DateTime.Now:yyyyMMdd_HHmmss}.log",
-            Filter = "Logdatei (*.log)|*.log|Alle Dateien|*.*",
+            Filter = Localizer.T("ui-build-log-filter-dialog"),
         };
         if (dlg.ShowDialog() == true)
         {
@@ -229,7 +230,7 @@ public partial class BuildViewModel : ObservableObject, ILogSink
         try
         {
             var ok = await pipeline.RunAsync(new BuildContext(workDirectory, this), _cts.Token);
-            StatusText = ok ? "Fertig" : _cts.IsCancellationRequested ? "Abgebrochen" : "Fehlgeschlagen";
+            StatusText = Localizer.T(ok ? "ui-build-done" : _cts.IsCancellationRequested ? "ui-build-canceled" : "ui-build-failed");
             if (ok)
             {
                 OverallPercent = 100;

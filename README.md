@@ -1,70 +1,83 @@
 # UUDumpBuilder
 
-Windows-Tool, das Windows-ISOs aus UUP-Dateien baut – mit voller Auswahl, was ins ISO kommt,
-einer modernen Build-Ansicht mit Livelog und ESD-Erzeugung per wimlib.
-Datenquelle ist die öffentliche API von [UUP dump](https://uupdump.net/) ([Quellcode](https://git.uupdump.net/uup-dump)).
+**English** | [Deutsch](README.de.md)
 
-Details und Planung: [KONZEPT.md](KONZEPT.md)
+Windows tool that builds Windows ISOs from UUP files – with full control over what goes into the ISO,
+a modern build view with a live log, and ESD creation via wimlib.
+The data source is the public API of [UUP dump](https://uupdump.net/) ([source code](https://git.uupdump.net/uup-dump)).
+The user interface is available in English and German.
+
+Details and planning (German): [KONZEPT.md](KONZEPT.md)
 
 ## Download
 
-Fertige Pakete unter [Releases](https://github.com/dmatrix68-boop/UUDumpBuilder/releases):
+Ready-made packages under [Releases](https://github.com/dmatrix68-boop/UUDumpBuilder/releases):
 
-| Datei | Inhalt |
+| File | Contents |
 |---|---|
-| `UUDumpBuilder-<Version>-win-x64.zip` | **Empfohlen.** Self-contained – keine .NET-Installation nötig. |
-| `UUDumpBuilder-<Version>-win-x64-light.zip` | Deutlich kleiner, nutzt die installierte .NET 10 Desktop Runtime. |
-| `SHA256SUMS.txt` | Prüfsummen |
+| `UUDumpBuilder-<Version>-win-x64.zip` | **Recommended.** Self-contained – no .NET installation required. |
+| `UUDumpBuilder-<Version>-win-x64-light.zip` | Much smaller, uses the installed .NET 10 Desktop Runtime. |
+| `SHA256SUMS.txt` | Checksums |
 
-ZIP entpacken, `UUDumpBuilder.exe` starten – keine Installation. Das Programm fordert Administratorrechte an.
+Unzip, start `UUDumpBuilder.exe` – no installation. The program asks for administrator rights.
+
+## Language
+
+UUDumpBuilder starts in the Windows display language: German for a German display language, English otherwise.
+You can switch at the bottom of the navigation (globe); the choice is saved in `%LOCALAPPDATA%\UUDumpBuilder\settings.json`
+and takes effect after a restart, which the app offers right away – the current selection is kept.
+Admin restart and builds in Windows Sandbox keep the language (start argument `--lang de|en`).
 
 ## Screenshots
 
-**Auswahl** – Architektur, neuester Build eines Kanals oder alle Builds einer Version (hier 26H2 Experimental → 26340), dann Sprache, Editionen und Optionen:
+The screenshots show the German user interface.
 
-![Auswahl-Assistent](docs/screenshots/auswahl.png)
+**Selection** – architecture, latest build of a channel or all builds of a version (here 26H2 Experimental → 26340), then language, editions and options:
 
-**Build** – Schritte mit eigenem Fortschritt, Gesamtfortschritt, Restzeit, Geschwindigkeit und farbiges Livelog (hier der Demo-Lauf):
+![Selection wizard](docs/screenshots/auswahl.png)
 
-![Build-Ansicht mit Livelog](docs/screenshots/build-livelog.png)
+**Build** – steps with their own progress, overall progress, remaining time, speed and a colored live log (here the demo run):
 
-**Über** – Version, Links, Lizenzen und Mitwirkende:
+![Build view with live log](docs/screenshots/build-livelog.png)
 
-| Über | Lizenzen |
+**About** – version, links, licenses and contributors:
+
+| About | Licenses |
 |---|---|
-| ![Über](docs/screenshots/ueber.png) | ![Lizenzen](docs/screenshots/lizenzen.png) |
+| ![About](docs/screenshots/ueber.png) | ![Licenses](docs/screenshots/lizenzen.png) |
 
-## Stand
+## Status
 
-| Bereich | Status |
+| Area | Status |
 |---|---|
-| Auswahl-Assistent (Build, Sprache, Editionen, Zusatz-Editionen, Optionen) | ✅ an die Live-API angebunden |
-| ConvertConfig.ini aus der Auswahl erzeugen | ✅ |
-| Build-Ansicht: Schritte mit Converter-Phasen, Gesamtfortschritt, Laufzeit, Livelog (Filter, Debug, Mitscrollen, Kopieren, Speichern) | ✅ |
-| Download per aria2 (JSON-RPC, Fortschritt je Datei, SHA-1-Prüfung, Fortsetzen/Cache, Abbrechen) | ✅ getestet mit echtem Set (8,32 GiB, ~50 MiB/s) |
-| Werkzeuge (aria2c, 7zr, uup-converter-wimlib) laden und per SHA-256 prüfen | ✅ aria2c getestet |
-| Automatische Wiederholung bei Rate-Limit der UUP-dump-API | ✅ |
-| Build starten aus der Auswahl, wahlweise „Nur herunterladen“ | ✅ Nur-Download getestet |
-| ESD-Export per wimlib (ManagedWimLib, alle Kerne, exakter Fortschritt) | ✅ Code, noch nicht mit echtem Image getestet |
-| Converter bereitstellen und aufrufen (uup-converter-wimlib) mit Live-Ausgabe, System-DISM statt ADK | ✅ |
-| Admin-Neustart mit Übernahme der Auswahl | ✅ |
-| Build in der Windows-Sandbox (lokale Sandbox-Platte, ISO wird in den Arbeitsordner kopiert) | ✅ Code, noch nicht per Knopf getestet |
-| Hinweis auf Defender-Echtzeitschutz mit Befehl für eine Ordner-Ausnahme | ✅ |
-| Fensterposition, -größe und Maximiert-Zustand merken (%LOCALAPPDATA%\UUDumpBuilder\window.json) | ✅ |
-| Über-Seite (Über, Lizenzen, Mitwirkende) wie in Win-ProfileKit | ✅ |
-| Kompletter Build bis zum ISO | ✅ 29716.1013 Pro for Workstations in der Windows-Sandbox (Konvertierung 20 min) |
+| Selection wizard (build, language, editions, additional editions, options) | ✅ connected to the live API |
+| Generate ConvertConfig.ini from the selection | ✅ |
+| Build view: steps with converter phases, overall progress, elapsed time, live log (filter, debug, auto-scroll, copy, save) | ✅ |
+| Download via aria2 (JSON-RPC, progress per file, SHA-1 check, resume/cache, cancel) | ✅ tested with a real set (8.32 GiB, ~50 MiB/s) |
+| Download tools (aria2c, 7zr, uup-converter-wimlib) and verify them via SHA-256 | ✅ aria2c tested |
+| Automatic retry on UUP dump API rate limits | ✅ |
+| Start build from the selection, optionally "Download only" | ✅ download only tested |
+| ESD export via wimlib (ManagedWimLib, all cores, exact progress) | ✅ code, not yet tested with a real image |
+| Prepare and run the converter (uup-converter-wimlib) with live output, system DISM instead of ADK | ✅ |
+| Admin restart keeping the selection | ✅ |
+| Build in Windows Sandbox (local sandbox disk, ISO is copied to the working folder) | ✅ code, not yet tested via the button |
+| Hint about Defender real-time protection with a command for a folder exclusion | ✅ |
+| Remember window position, size and maximized state (%LOCALAPPDATA%\UUDumpBuilder\window.json) | ✅ |
+| About page (about, licenses, contributors) as in Win-ProfileKit | ✅ |
+| Bilingual user interface and live log (German/English), switch in the navigation | ✅ |
+| Complete build up to the ISO | ✅ 29716.1013 Pro for Workstations in Windows Sandbox (conversion 20 min) |
 
-## Aufbau
+## Structure
 
 ```
-src/UUDumpBuilder.Core    API-Client, Konfiguration, Editionen, Build-Pipeline, wimlib-Export
-src/UUDumpBuilder.App     WPF-Oberfläche (WPF-UI, Fluent/Mica), MVVM mit CommunityToolkit.Mvvm
+src/UUDumpBuilder.Core    API client, configuration, editions, build pipeline, wimlib export
+src/UUDumpBuilder.App     WPF user interface (WPF-UI, Fluent/Mica), MVVM with CommunityToolkit.Mvvm
 tests/UUDumpBuilder.Core.Tests
 ```
 
-## Bauen und starten
+## Build and run
 
-Voraussetzung: .NET 10 SDK, Windows 10/11.
+Requirements: .NET 10 SDK, Windows 10/11.
 
 ```powershell
 dotnet build UUDumpBuilder.slnx
@@ -72,36 +85,41 @@ dotnet test UUDumpBuilder.slnx
 dotnet run --project src/UUDumpBuilder.App
 ```
 
-Release-Pakete wie auf GitHub lokal bauen (Version aus dem letzten Git-Tag `vX.Y.Z`, Ergebnis in `artifacts\release\dist`):
+Build the release packages locally as on GitHub (version from the latest Git tag `vX.Y.Z`, output in `artifacts\release\dist`):
 
 ```powershell
 pwsh tools\build-release.ps1 -SkipGuiTest
 ```
 
-Ein Release entsteht durch das Pushen eines Tags `vX.Y.Z` (Workflow `.github/workflows/release.yml`, Vorlage: Win-ProfileKit).
+A release is created by pushing a tag `vX.Y.Z` (workflow `.github/workflows/release.yml`, template: Win-ProfileKit).
 
-Debug-Builds starten ohne Administratorrechte – damit funktionieren Auswahl, Demo-Lauf und „Nur herunterladen“.
-Für die Konvertierung zum ISO die App als Administrator starten (Release-Builds fordern das automatisch an).
+Texts of the user interface and the live log are in `src/UUDumpBuilder.Core/Text/Localizer.cs` (program) and
+`LocalizerUi.cs` (user interface), used in XAML via `{l:Loc Key=…}`. A test checks that every key exists in both languages
+and that every key in use is defined. `README.md` (English) and `README.de.md` (German) have the same structure and
+content; always update both in the same commit.
 
-Der Arbeitsordner (Standard `C:\UUDumpBuilder\<Build>_<Arch>_<Sprache>`) darf keine Leerzeichen enthalten.
+Debug builds start without administrator rights – selection, demo run and "Download only" work that way.
+To convert to ISO, start the app as administrator (release builds request this automatically).
 
-### Build in der Windows-Sandbox
+The working folder (default `C:\UUDumpBuilder\<Build>_<Arch>_<Language>`) must not contain spaces.
 
-„In Windows-Sandbox bauen“ (braucht das Windows-Feature „Windows-Sandbox“) schreibt `UUDumpBuilder-Sandbox.wsb`
-und `sandbox-state.json` in den Arbeitsordner und startet die Sandbox (Standard 25000 MB RAM, genug für die
-ESD-Kompression). Eingebunden werden der Programmordner und die .NET-Installation des Hosts (schreibgeschützt)
-sowie der Arbeitsordner als `C:\UUDumpBuilder\Ausgabe`. In der Sandbox startet UUDumpBuilder automatisch, baut
-auf der lokalen Sandbox-Platte unter `C:\UUDumpBuilder\Build` – ohne die Defender-Prüfung des Hosts meist deutlich
-schneller – und kopiert am Ende nur das ISO in den Arbeitsordner zurück.
-Werkzeuge landen in `%LOCALAPPDATA%\UUDumpBuilder\tools`.
+### Build in Windows Sandbox
 
-Online-Test gegen das echte UUP dump und aria2 (lädt drei kleine Dateien):
+"Build in Windows Sandbox" (requires the Windows feature "Windows Sandbox") writes `UUDumpBuilder-Sandbox.wsb`
+and `sandbox-state.json` to the working folder and starts the sandbox (default 25000 MB RAM, enough for
+ESD compression). The program folder and the host's .NET installation are mapped read-only, the working folder
+as `C:\UUDumpBuilder\Ausgabe`. Inside the sandbox UUDumpBuilder starts automatically, builds on the local sandbox
+disk under `C:\UUDumpBuilder\Build` – usually much faster without the host's Defender scanning – and at the end
+copies only the ISO back to the working folder.
+Tools are stored in `%LOCALAPPDATA%\UUDumpBuilder\tools`.
+
+Online test against the real UUP dump and aria2 (downloads three small files):
 
 ```powershell
 $env:UUDB_ONLINE = "1"; dotnet test UUDumpBuilder.slnx --filter "FullyQualifiedName~OnlineTests"
 ```
 
-## Lizenz
+## License
 
-Apache-2.0, siehe [LICENSE](LICENSE). Eingesetzte Bibliotheken: wimlib/ManagedWimLib (LGPL), Microsoft.Dism (MIT),
-WPF-UI (MIT), CommunityToolkit.Mvvm (MIT). aria2 (GPL) wird nur als separates Programm aufgerufen.
+Apache-2.0, see [LICENSE](LICENSE). Libraries used: wimlib/ManagedWimLib (LGPL), Microsoft.Dism (MIT),
+WPF-UI (MIT), CommunityToolkit.Mvvm (MIT). aria2 (GPL) is only run as a separate program.

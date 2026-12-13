@@ -1,7 +1,8 @@
 <UserControl x:Class="UUDumpBuilder.App.Views.SelectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:UUDumpBuilder.App">
     <UserControl.Resources>
         <!-- Umschaltfläche: aktiv = Akzentfarbe mit Häkchen-Optik, inaktiv = dezent -->
         <Style x:Key="ArchToggle" TargetType="RadioButton">
@@ -48,12 +49,12 @@
                 <!-- Schritt 1: Build -->
                 <ui:Card Margin="0,0,0,12" Padding="16">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 1" />
-                        <TextBlock Style="{StaticResource SectionHeader}" Text="Build wählen" />
+                        <TextBlock Style="{StaticResource StepBadge}" Text="{l:Loc Key=ui-step-1}" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="{l:Loc Key=ui-sel-build-header}" />
 
                         <!-- Architektur: gilt für alle drei Wege darunter -->
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                            <TextBlock Text="Architektur" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <TextBlock Text="{l:Loc Key=ui-sel-arch}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <RadioButton GroupName="Arch" Content="x64" MinWidth="72" Padding="12,6"
                                          Style="{StaticResource ArchToggle}"
                                          IsChecked="{Binding IsArm64, Converter={StaticResource InverseBool}}" />
@@ -62,7 +63,7 @@
                                          IsChecked="{Binding IsArm64}" />
                         </StackPanel>
 
-                        <TextBlock Text="Neuester Build eines Kanals" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <TextBlock Text="{l:Loc Key=ui-sel-latest}" FontWeight="SemiBold" Margin="0,0,0,6" />
                         <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -80,10 +81,10 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                             <ui:Button Grid.Column="1" Margin="8,0,0,0" Appearance="Primary" Icon="{ui:SymbolIcon ArrowSync24}"
-                                       Content="Neuesten Build holen" Command="{Binding FetchLatestCommand}" />
+                                       Content="{l:Loc Key=ui-sel-fetch-latest}" Command="{Binding FetchLatestCommand}" />
                         </Grid>
 
-                        <TextBlock Text="Oder: alle Builds einer Version" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <TextBlock Text="{l:Loc Key=ui-sel-version}" FontWeight="SemiBold" Margin="0,0,0,6" />
                         <ItemsControl ItemsSource="{Binding VersionPresets}" Margin="0,0,0,8">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -137,16 +138,16 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <TextBlock Text="Oder: frei suchen (Titel oder Build-Nummer)" FontWeight="SemiBold" Margin="0,6,0,6" />
+                        <TextBlock Text="{l:Loc Key=ui-sel-search-label}" FontWeight="SemiBold" Margin="0,6,0,6" />
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ui:TextBox Grid.Column="0" PlaceholderText="z. B. 26340 oder „Insider Preview“ …"
+                            <ui:TextBox Grid.Column="0" PlaceholderText="{l:Loc Key=ui-sel-search-placeholder}"
                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                         Icon="{ui:SymbolIcon Search24}" />
-                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Content="Suchen" Command="{Binding SearchCommand}" IsDefault="True" />
+                            <ui:Button Grid.Column="1" Margin="8,0,0,0" Content="{l:Loc Key=ui-sel-search}" Command="{Binding SearchCommand}" IsDefault="True" />
                         </Grid>
 
                         <ListBox ItemsSource="{Binding Builds}" SelectedItem="{Binding SelectedBuild}" Height="220">
@@ -167,8 +168,8 @@
                 <!-- Schritt 2: Sprache -->
                 <ui:Card Margin="0,0,0,12" Padding="16">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 2" />
-                        <TextBlock Style="{StaticResource SectionHeader}" Text="Sprache" />
+                        <TextBlock Style="{StaticResource StepBadge}" Text="{l:Loc Key=ui-step-2}" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="{l:Loc Key=ui-sel-language-header}" />
                         <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
                                   DisplayMemberPath="DisplayName" />
                     </StackPanel>
@@ -177,15 +178,15 @@
                 <!-- Schritt 3: Editionen -->
                 <ui:Card Margin="0,0,0,12" Padding="16">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 3" />
-                        <TextBlock Style="{StaticResource SectionHeader}" Text="Editionen" />
+                        <TextBlock Style="{StaticResource StepBadge}" Text="{l:Loc Key=ui-step-3}" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="{l:Loc Key=ui-sel-editions-header}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="2*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Basis-Editionen" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <TextBlock Text="{l:Loc Key=ui-sel-base-editions}" FontWeight="SemiBold" Margin="0,0,0,6" />
                                 <ItemsControl ItemsSource="{Binding EditionItems}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -195,14 +196,14 @@
                                 </ItemsControl>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                                <TextBlock Text="Zusätzliche Editionen (werden aus der Basis erzeugt)" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <TextBlock Text="{l:Loc Key=ui-sel-virtual-editions}" FontWeight="SemiBold" Margin="0,0,0,6" />
                                 <ItemsControl ItemsSource="{Binding VirtualEditionItems}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel Margin="0,2">
                                                 <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="11"
                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                           Text="{Binding Requires, StringFormat=benötigt {0}}" />
+                                                           Text="{Binding RequiresText}" />
                                                 <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding IsSelected}"
                                                           IsEnabled="{Binding IsAvailable}" />
                                             </DockPanel>
@@ -217,8 +218,8 @@
                 <!-- Schritt 4: Optionen -->
                 <ui:Card Margin="0,0,0,12" Padding="16">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource StepBadge}" Text="SCHRITT 4" />
-                        <TextBlock Style="{StaticResource SectionHeader}" Text="Inhalt &amp; Konvertierung" />
+                        <TextBlock Style="{StaticResource StepBadge}" Text="{l:Loc Key=ui-step-4}" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="{l:Loc Key=ui-sel-options-header}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -227,42 +228,42 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Konvertierung" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <CheckBox Content="Updates einbeziehen" IsChecked="{Binding Options.AddUpdates}" ToolTip="Verlängert die Build-Zeit deutlich" />
-                                <CheckBox Content="Komponentenbereinigung (ResetBase)" IsChecked="{Binding Options.ResetBase}" ToolTip="Sehr zeitintensiv" />
-                                <CheckBox Content="Bereinigung (Cleanup)" IsChecked="{Binding Options.Cleanup}" />
-                                <CheckBox Content=".NET Framework 3.5 integrieren" IsChecked="{Binding Options.NetFx3}" />
-                                <CheckBox Content="ESD (solid, wimlib)" IsChecked="{Binding Options.Wim2Esd}" />
-                                <CheckBox Content="ESD auch für Zusatz-Editionen" IsChecked="{Binding Options.VirtualWim2Esd}" />
-                                <CheckBox Content="Aufteilen (SWM, FAT32-Sticks)" IsChecked="{Binding Options.Wim2Swm}" />
-                                <CheckBox Content="System-DISM verwenden (statt Windows ADK)" IsChecked="{Binding Options.UseSystemDism}"
-                                          ToolTip="Der Converter nimmt sonst die DISM aus einem installierten Windows ADK. Mit dieser Option immer die DISM von Windows (System32)." />
+                                <TextBlock Text="{l:Loc Key=ui-opt-conversion}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-add-updates}" IsChecked="{Binding Options.AddUpdates}" ToolTip="{l:Loc Key=ui-opt-add-updates-tip}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-resetbase}" IsChecked="{Binding Options.ResetBase}" ToolTip="{l:Loc Key=ui-opt-resetbase-tip}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-cleanup}" IsChecked="{Binding Options.Cleanup}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-netfx3}" IsChecked="{Binding Options.NetFx3}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-esd}" IsChecked="{Binding Options.Wim2Esd}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-esd-virtual}" IsChecked="{Binding Options.VirtualWim2Esd}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-swm}" IsChecked="{Binding Options.Wim2Swm}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-system-dism}" IsChecked="{Binding Options.UseSystemDism}"
+                                          ToolTip="{l:Loc Key=ui-opt-system-dism-tip}" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="1" Margin="12,0">
-                                <TextBlock Text="Inhalt" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <CheckBox Content="WinRE weglassen" IsChecked="{Binding Options.SkipWinRE}" />
-                                <CheckBox Content="LCU auch in WinRE" IsChecked="{Binding Options.LcuWinRE}"
+                                <TextBlock Text="{l:Loc Key=ui-opt-content}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-skip-winre}" IsChecked="{Binding Options.SkipWinRE}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-lcu-winre}" IsChecked="{Binding Options.LcuWinRE}"
                                           Visibility="{Binding LcuWinReSupported, Converter={StaticResource BoolToVisibility}}"
                                           ToolTip="{Binding LcuWinReToolTip}" />
-                                <CheckBox Content="Edge weglassen" IsChecked="{Binding Options.SkipEdge}" />
-                                <CheckBox Content="Store-Apps weglassen" IsChecked="{Binding Options.SkipApps}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-skip-edge}" IsChecked="{Binding Options.SkipEdge}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-skip-apps}" IsChecked="{Binding Options.SkipApps}" />
                                 <DockPanel Margin="0,4">
-                                    <TextBlock Text="Apps-Umfang" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{l:Loc Key=ui-opt-apps-level}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                     <ComboBox ItemsSource="{Binding AppsLevels}" SelectedItem="{Binding Options.AppsLevel}" />
                                 </DockPanel>
-                                <CheckBox Content="Eigene App-Liste" IsChecked="{Binding Options.UseCustomAppList}" />
-                                <CheckBox Content="Treiber integrieren" IsChecked="{Binding Options.AddDrivers}" />
-                                <ui:TextBox PlaceholderText="Treiber-Ordner" Text="{Binding Options.DriverSource}" Margin="0,4,0,0" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-custom-apps}" IsChecked="{Binding Options.UseCustomAppList}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-drivers}" IsChecked="{Binding Options.AddDrivers}" />
+                                <ui:TextBox PlaceholderText="{l:Loc Key=ui-opt-driver-folder}" Text="{Binding Options.DriverSource}" Margin="0,4,0,0" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Ausgabe" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <CheckBox Content="Boot-Dateien aktualisieren" IsChecked="{Binding Options.UpdateBootFiles}" />
-                                <CheckBox Content="Kein ISO (nur Image)" IsChecked="{Binding Options.SkipIso}" />
-                                <CheckBox Content="DISM für Zusatz-Editionen" IsChecked="{Binding Options.VirtualUseDism}" />
-                                <CheckBox Content="Quell-Editionen löschen" IsChecked="{Binding Options.VirtualDeleteSource}" />
-                                <CheckBox Content="Quell-Editionen behalten" IsChecked="{Binding Options.VirtualPreserve}" />
+                                <TextBlock Text="{l:Loc Key=ui-opt-output}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-boot-files}" IsChecked="{Binding Options.UpdateBootFiles}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-skip-iso}" IsChecked="{Binding Options.SkipIso}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-virtual-dism}" IsChecked="{Binding Options.VirtualUseDism}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-virtual-delete}" IsChecked="{Binding Options.VirtualDeleteSource}" />
+                                <CheckBox Content="{l:Loc Key=ui-opt-virtual-preserve}" IsChecked="{Binding Options.VirtualPreserve}" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>
@@ -273,12 +274,12 @@
         <!-- Zusammenfassung -->
         <ui:Card Grid.Column="1" VerticalAlignment="Top" Padding="16">
             <StackPanel>
-                <TextBlock Style="{StaticResource SectionHeader}" Text="Zusammenfassung" />
+                <TextBlock Style="{StaticResource SectionHeader}" Text="{l:Loc Key=ui-sum-header}" />
                 <TextBlock Text="{Binding Summary}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                            TextWrapping="Wrap" Margin="0,0,0,12" />
-                <ui:Button Content="Dateiliste &amp; Größe abfragen" Icon="{ui:SymbolIcon DocumentSearch24}"
+                <ui:Button Content="{l:Loc Key=ui-sum-filelist}" Icon="{ui:SymbolIcon DocumentSearch24}"
                            Command="{Binding RefreshFileListCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
-                <TextBlock Text="Arbeitsordner (ohne Leerzeichen)" FontSize="12" Margin="0,4,0,4"
+                <TextBlock Text="{l:Loc Key=ui-sum-workdir}" FontSize="12" Margin="0,4,0,4"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
@@ -287,36 +288,36 @@
                     </Grid.ColumnDefinitions>
                     <ui:TextBox Text="{Binding WorkDirectory, UpdateSourceTrigger=PropertyChanged}" Icon="{ui:SymbolIcon Folder24}" />
                     <ui:Button Grid.Column="1" Margin="6,0,0,0" Icon="{ui:SymbolIcon FolderOpen24}" VerticalAlignment="Stretch"
-                               Command="{Binding BrowseWorkDirectoryCommand}" ToolTip="Ordner auswählen …" />
+                               Command="{Binding BrowseWorkDirectoryCommand}" ToolTip="{l:Loc Key=ui-sum-browse-tip}" />
                 </Grid>
-                <CheckBox Content="Nur herunterladen (nicht konvertieren)" IsChecked="{Binding DownloadOnly}" Margin="0,0,0,8"
-                          ToolTip="Lädt das UUP-Set nach &lt;Arbeitsordner&gt;\UUPs. Braucht keine Administratorrechte." />
-                <ui:Button Content="Build starten" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
+                <CheckBox Content="{l:Loc Key=ui-sum-download-only}" IsChecked="{Binding DownloadOnly}" Margin="0,0,0,8"
+                          ToolTip="{l:Loc Key=ui-sum-download-only-tip}" />
+                <ui:Button Content="{l:Loc Key=ui-sum-start}" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
                            HorizontalAlignment="Stretch" Command="{Binding StartBuildCommand}" />
 
                 <!-- Build in der Windows-Sandbox -->
                 <StackPanel Margin="0,8,0,0" Visibility="{Binding CanUseSandbox, Converter={StaticResource BoolToVisibility}}">
-                    <ui:Button Content="In Windows-Sandbox bauen" Icon="{ui:SymbolIcon Box24}"
+                    <ui:Button Content="{l:Loc Key=ui-sum-sandbox}" Icon="{ui:SymbolIcon Box24}"
                                HorizontalAlignment="Stretch" Command="{Binding StartInSandboxCommand}"
-                               ToolTip="Baut in einer frischen Windows-Sandbox auf deren lokaler Platte (meist deutlich schneller, kein Defender-Scan des Hosts). Nur das fertige ISO wird in den Arbeitsordner kopiert." />
+                               ToolTip="{l:Loc Key=ui-sum-sandbox-tip}" />
                     <Grid Margin="0,6,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="130" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Arbeitsspeicher (MB)" FontSize="12" VerticalAlignment="Center"
+                        <TextBlock Text="{l:Loc Key=ui-sum-sandbox-memory}" FontSize="12" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <ui:NumberBox Grid.Column="1" Value="{Binding SandboxMemoryMb}" Minimum="4096" Maximum="262144"
                                       SmallChange="1024" LargeChange="4096" MaxDecimalPlaces="0"
                                       SpinButtonPlacementMode="Hidden" ClearButtonEnabled="False"
-                                      ToolTip="25000 MB reichen für die ESD-Kompression." />
+                                      ToolTip="{l:Loc Key=ui-sum-sandbox-memory-tip}" />
                     </Grid>
                 </StackPanel>
 
                 <!-- Hinweis Microsoft Defender -->
-                <ui:InfoBar Title="Defender bremst den Build" Severity="Warning" IsClosable="True" Margin="0,8,0,0"
+                <ui:InfoBar Title="{l:Loc Key=ui-defender-title}" Severity="Warning" IsClosable="True" Margin="0,8,0,0"
                             IsOpen="{Binding ShowDefenderHint, Mode=TwoWay}" Message="{Binding DefenderHintText}" />
-                <ui:Button Content="Ausnahme-Befehl kopieren" Icon="{ui:SymbolIcon Copy24}" Margin="0,4,0,0"
+                <ui:Button Content="{l:Loc Key=ui-defender-copy}" Icon="{ui:SymbolIcon Copy24}" Margin="0,4,0,0"
                            HorizontalAlignment="Stretch" Command="{Binding CopyDefenderCommandCommand}"
                            Visibility="{Binding ShowDefenderHint, Converter={StaticResource BoolToVisibility}}" />
                 <ui:ProgressRing IsIndeterminate="True" Width="28" Height="28" Margin="0,12,0,0"

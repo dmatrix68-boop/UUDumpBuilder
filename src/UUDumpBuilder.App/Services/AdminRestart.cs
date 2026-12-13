@@ -6,6 +6,7 @@ using System.Windows;
 using UUDumpBuilder.Core.Config;
 using UUDumpBuilder.Core.Models;
 using UUDumpBuilder.Core.Pipeline;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.App.Services;
 
@@ -32,8 +33,9 @@ public sealed record SelectionState
 }
 
 /// <summary>
-/// Startet UUDumpBuilder mit Administratorrechten neu (UAC-Abfrage) und übergibt die aktuelle Auswahl
-/// über %LOCALAPPDATA%\UUDumpBuilder\restart-state.json. Die Datei wird beim nächsten Start gelesen und gelöscht.
+/// Startet UUDumpBuilder neu – mit Administratorrechten (UAC-Abfrage) oder für einen Sprachwechsel – und übergibt
+/// die aktuelle Auswahl über %LOCALAPPDATA%\UUDumpBuilder\restart-state.json. Die Datei wird beim nächsten Start
+/// gelesen und gelöscht. Die Sprache geht als Startargument „--lang“ mit.
 /// </summary>
 public static class AdminRestart
 {
@@ -46,10 +48,12 @@ public static class AdminRestart
     public static bool IsAdministrator { get; } = BuildPlan.IsAdministrator();
 
     /// <summary>
-    /// Fragt per UAC nach Administratorrechten und startet die App neu. Gibt false zurück, wenn der Start
-    /// abgelehnt wurde oder fehlschlug – dann läuft die aktuelle Instanz einfach weiter.
+    /// Startet die App neu, mit <paramref name="elevate"/> per UAC mit Administratorrechten (ohne behält der neue
+    /// Prozess die Rechte des aktuellen). Gibt false zurück, wenn der Start abgelehnt wurde oder fehlschlug –
+    /// dann läuft die aktuelle Instanz einfach weiter.
     /// </summary>
-    public static bool TryRestartElevated(SelectionState? state, out string? error)
+    /// <param name="language">Sprache der neuen Instanz („de“/„en“).</param>
+    public static bool TryRestart(SelectionState? state, bool elevate, string language, out string? error)
     {
         error = null;
         try
@@ -63,22 +67,22 @@ public static class AdminRestart
             Process.Start(new ProcessStartInfo
             {
                 FileName = Environment.ProcessPath!,
-                Arguments = state is null ? "" : RestoreArgument,
+                Arguments = (state is null ? "" : RestoreArgument + " ") + $"{UiSettings.LanguageArgument} {language}",
                 UseShellExecute = true,
-                Verb = "runas",
+                Verb = elevate ? "runas" : "",
                 WorkingDirectory = AppContext.BaseDirectory,
             });
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
         {
             DeleteState();
-            error = "Die Administratorabfrage wurde abgebrochen.";
+            error = Localizer.T("ui-admin-cancelled");
             return false;
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException)
         {
             DeleteState();
-            error = $"Neustart nicht möglich: {ex.Message}";
+            error = Localizer.T("ui-restart-failed", ex.Message);
             return false;
         }
 

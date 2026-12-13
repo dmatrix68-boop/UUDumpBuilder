@@ -1,6 +1,8 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using UUDumpBuilder.App.Services;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.App;
 
@@ -11,6 +13,9 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Sprache vor dem ersten Fenster setzen: die Texte in XAML ({l:Loc …}) werden beim Laden gelesen.
+        UiSettings.ApplyLanguage(e.Args);
+
         // Unbehandelte Fehler protokollieren statt die App still zu beenden.
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) => WriteCrash("AppDomain", args.ExceptionObject as Exception);
@@ -26,7 +31,7 @@ public partial class App : Application
     {
         WriteCrash("UI", e.Exception);
         MessageBox.Show(
-            $"Unerwarteter Fehler:\n\n{e.Exception.Message}\n\nDetails stehen in:\n{CrashLog}",
+            Localizer.T("ui-crash", e.Exception.Message, CrashLog),
             "UUDumpBuilder", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

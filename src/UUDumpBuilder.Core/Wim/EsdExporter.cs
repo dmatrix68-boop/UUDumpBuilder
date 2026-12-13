@@ -1,6 +1,7 @@
 using ManagedWimLib;
 using UUDumpBuilder.Core.Logging;
 using UUDumpBuilder.Core.Pipeline;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.Core.Wim;
 
@@ -35,7 +36,7 @@ public static class EsdExporter
                 Path.Combine(AppContext.BaseDirectory, "libwim-15.dll"),
             };
             var lib = candidates.FirstOrDefault(File.Exists)
-                ?? throw new FileNotFoundException("libwim-15.dll nicht gefunden.", candidates[0]);
+                ?? throw new FileNotFoundException(Localizer.T("wimlib-missing"), candidates[0]);
 
             ManagedWimLib.Wim.GlobalInit(lib, InitFlags.None);
             _initialized = true;
@@ -75,7 +76,7 @@ public static class EsdExporter
                 if (percent / 5 != lastPercent / 5)
                 {
                     lastPercent = percent;
-                    log.Log(LogLevel.Info, "wimlib", stepId, $"Komprimiere: {percent} %");
+                    log.Log(LogLevel.Info, "wimlib", stepId, Localizer.T("wimlib-compress", percent));
                 }
             }
 
@@ -86,6 +87,6 @@ public static class EsdExporter
         src.ExportImage(ManagedWimLib.Wim.AllImages, dest, null!, null!, ExportFlags.None); // null = Namen/Beschreibungen übernehmen
         dest.Write(destinationEsd, ManagedWimLib.Wim.AllImages, WriteFlags.Solid, numThreads);
         ct.ThrowIfCancellationRequested();
-        log.Log(LogLevel.Success, "wimlib", stepId, $"ESD geschrieben: {new FileInfo(destinationEsd).Length / 1048576:N0} MiB");
+        log.Log(LogLevel.Success, "wimlib", stepId, Localizer.T("wimlib-done", new FileInfo(destinationEsd).Length / 1048576));
     }, ct);
 }

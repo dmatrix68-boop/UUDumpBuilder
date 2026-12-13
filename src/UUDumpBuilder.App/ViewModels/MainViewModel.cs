@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using UUDumpBuilder.App.Services;
 using UUDumpBuilder.Core.Api;
 using UUDumpBuilder.Core.Pipeline;
+using UUDumpBuilder.Core.Text;
 using MessageBox = Wpf.Ui.Controls.MessageBox;
 using MessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
 
@@ -31,6 +32,62 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private int _pageIndex;
 
+    // ── Sprache der Oberfläche ──────────────────────────────────────
+    public sealed record LanguageOption(string Code, string Name);
+
+    /// <summary>Sprachen der Oberfläche, jeweils in der eigenen Sprache benannt.</summary>
+    public IReadOnlyList<LanguageOption> Languages { get; } =
+    [
+        new(Localizer.German, "Deutsch"),
+        new(Localizer.English, "English"),
+    ];
+
+    /// <summary>Gewählte Sprache. Ein Wechsel wird gespeichert und gilt nach einem Neustart.</summary>
+    [ObservableProperty]
+    private string _uiLanguage = Localizer.Language;
+
+    partial void OnUiLanguageChanged(string value)
+    {
+        if (Localizer.Normalize(value) is not { } lang)
+        {
+            return;
+        }
+
+        new UiSettings { Language = lang }.Save();
+        if (lang != Localizer.Language)
+        {
+            _ = OfferLanguageRestartAsync(lang);
+        }
+    }
+
+    /// <summary>Fragt in der neuen Sprache, ob jetzt neu gestartet werden soll; die Auswahl wird übernommen.</summary>
+    private async Task OfferLanguageRestartAsync(string lang)
+    {
+        var text = Localizer.Get(lang, "ui-language-text");
+        if (Build.IsRunning)
+        {
+            text += "\n\n" + Localizer.Get(lang, "ui-language-text-running");
+        }
+
+        var box = new MessageBox
+        {
+            Title = Localizer.Get(lang, "ui-language-title"),
+            Content = text,
+            PrimaryButtonText = Localizer.Get(lang, "ui-language-restart"),
+            CloseButtonText = Localizer.Get(lang, "ui-language-later"),
+        };
+        if (await box.ShowDialogAsync() != MessageBoxResult.Primary)
+        {
+            Selection.StatusMessage = Localizer.Get(lang, "ui-language-saved");
+            return;
+        }
+
+        if (!AdminRestart.TryRestart(Selection.CaptureState(autoStartBuild: false), elevate: false, lang, out var error))
+        {
+            Selection.StatusMessage = error;
+        }
+    }
+
     [RelayCommand]
     private void ShowSelection() => PageIndex = 0;
 
@@ -45,9 +102,9 @@ public partial class MainViewModel : ObservableObject
     private async Task RestartAsAdminAsync()
     {
         if (Build.IsRunning && !await ConfirmAsync(
-                "Build läuft",
-                "Ein Build läuft gerade. Beim Neustart wird er abgebrochen; bereits geladene Dateien bleiben erhalten und werden beim nächsten Start weiterverwendet.",
-                "Trotzdem neu starten"))
+                Localizer.T("ui-build-running-title"),
+                Localizer.T("ui-build-running-text"),
+                Localizer.T("ui-restart-anyway")))
         {
             return;
         }
@@ -75,7 +132,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (Build.IsRunning)
         {
-            Selection.StatusMessage = "Es läuft bereits ein Build.";
+            Selection.StatusMessage = Localizer.T("ui-status-already-running");
             return;
         }
 
@@ -83,12 +140,11 @@ public partial class MainViewModel : ObservableObject
         {
             var box = new MessageBox
             {
-                Title = "Administratorrechte nötig",
-                Content = "Für die Konvertierung zum ISO braucht UUDumpBuilder Administratorrechte (DISM, Image-Mounts).\n\n" +
-                          "Jetzt als Administrator neu starten? Die Auswahl wird übernommen und der Build startet danach automatisch.",
-                PrimaryButtonText = "Als Administrator neu starten",
-                SecondaryButtonText = "Nur herunterladen",
-                CloseButtonText = "Abbrechen",
+                Title = Localizer.T("ui-admin-needed-title"),
+                Content = Localizer.T("ui-admin-needed-text"),
+                PrimaryButtonText = Localizer.T("ui-admin-needed-restart"),
+                SecondaryButtonText = Localizer.T("ui-admin-needed-download"),
+                CloseButtonText = Localizer.T("ui-cancel"),
             };
             switch (await box.ShowDialogAsync())
             {
@@ -110,19 +166,16 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Build.StatusText = $"Fehler: {ex.Message}";
+            Build.StatusText = Localizer.T("ui-error", ex.Message);
         }
     }
 
     private async void OnStartSandboxRequested(object? sender, BuildRequest request)
     {
         if (!await ConfirmAsync(
-                "In Windows-Sandbox bauen",
-                $"Die Windows-Sandbox startet mit {Selection.SandboxMemoryMb:N0} MB Arbeitsspeicher. Darin öffnet sich UUDumpBuilder, " +
-                "übernimmt die Auswahl und baut auf der Sandbox-Platte (ohne Defender-Prüfung des Hosts).\n\n" +
-                $"Das fertige ISO wird nach {request.WorkDirectory} kopiert. Die Sandbox danach schließen – alles andere darin wird verworfen.\n\n" +
-                "Hinweis: Es kann immer nur eine Windows-Sandbox gleichzeitig laufen.",
-                "Sandbox starten"))
+                Localizer.T("ui-sum-sandbox"),
+                Localizer.T("ui-sandbox-confirm-text", Selection.SandboxMemoryMb, request.WorkDirectory),
+                Localizer.T("ui-sandbox-confirm-start")))
         {
             return;
         }
@@ -133,13 +186,13 @@ public partial class MainViewModel : ObservableObject
         }
 
         Selection.StatusMessage = SandboxBuild.TryLaunch(state, request.WorkDirectory, (int)Selection.SandboxMemoryMb, out var error)
-            ? $"Windows-Sandbox wird gestartet – der Build läuft dort, das ISO landet in {request.WorkDirectory}."
+            ? Localizer.T("ui-status-sandbox-started", request.WorkDirectory)
             : error;
     }
 
     private void Restart(bool autoStartBuild)
     {
-        if (!AdminRestart.TryRestartElevated(Selection.CaptureState(autoStartBuild), out var error))
+        if (!AdminRestart.TryRestart(Selection.CaptureState(autoStartBuild), elevate: true, Localizer.Language, out var error))
         {
             Selection.StatusMessage = error;
             Build.StatusText = error ?? Build.StatusText;
@@ -148,7 +201,7 @@ public partial class MainViewModel : ObservableObject
 
     private static async Task<bool> ConfirmAsync(string title, string text, string yes)
     {
-        var box = new MessageBox { Title = title, Content = text, PrimaryButtonText = yes, CloseButtonText = "Abbrechen" };
+        var box = new MessageBox { Title = title, Content = text, PrimaryButtonText = yes, CloseButtonText = Localizer.T("ui-cancel") };
         return await box.ShowDialogAsync() == MessageBoxResult.Primary;
     }
 }

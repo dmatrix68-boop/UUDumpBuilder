@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Windows.Controls;
+using UUDumpBuilder.Core.Text;
 
 namespace UUDumpBuilder.App.Views;
 
@@ -11,7 +12,7 @@ public partial class AboutView : UserControl
     public AboutView()
     {
         InitializeComponent();
-        VersionText.Text = $"Version {AppVersion}";
+        VersionText.Text = Localizer.T("ui-about-version", AppVersion);
         ThirdParty.ItemsSource = new Component[]
         {
             new(".NET / WPF", "MIT", "github.com/dotnet/wpf", "https://github.com/dotnet/wpf/blob/main/LICENSE.TXT"),
