@@ -57,7 +57,7 @@
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                Text="{l:Loc Key=ui-build-steps-hint}" />
                     <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyDown="StepList_KeyDown">
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False" KeyDown="StepList_KeyDown">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
