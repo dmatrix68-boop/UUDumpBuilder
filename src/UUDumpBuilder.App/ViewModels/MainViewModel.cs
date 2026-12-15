@@ -53,11 +53,33 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        new UiSettings { Language = lang }.Save();
+        (UiSettings.Load() with { Language = lang }).Save();
         if (lang != Localizer.Language)
         {
             _ = OfferLanguageRestartAsync(lang);
         }
+    }
+
+    // ── Farbschema ──────────────────────────────────────────────────
+    public sealed record ThemeOption(string Code, string Name);
+
+    /// <summary>Farbschemata der Oberfläche (Systemstandard, Hell, Dunkel).</summary>
+    public IReadOnlyList<ThemeOption> Themes { get; } =
+    [
+        new(AppTheme.SystemDefault, Localizer.T("ui-theme-system")),
+        new(AppTheme.Light, Localizer.T("ui-theme-light")),
+        new(AppTheme.Dark, Localizer.T("ui-theme-dark")),
+    ];
+
+    /// <summary>Gewähltes Farbschema. Ein Wechsel wird gespeichert und gilt sofort.</summary>
+    [ObservableProperty]
+    private string _uiTheme = AppTheme.Normalize(UiSettings.Load().Theme);
+
+    partial void OnUiThemeChanged(string value)
+    {
+        var theme = AppTheme.Normalize(value);
+        (UiSettings.Load() with { Theme = theme }).Save();
+        AppTheme.Apply(theme, System.Windows.Application.Current.MainWindow);
     }
 
     /// <summary>Fragt in der neuen Sprache, ob jetzt neu gestartet werden soll; die Auswahl wird übernommen.</summary>

@@ -22,6 +22,10 @@ public static partial class Localizer
         ["ui-nav-admin-restart"] = "Admin-Neustart",
         ["ui-nav-admin-restart-tip"] = "Als Administrator neu starten – für die Konvertierung zum ISO nötig. Die aktuelle Auswahl wird übernommen.",
         ["ui-nav-language-tip"] = "Sprache der Oberfläche",
+        ["ui-nav-theme-tip"] = "Farbschema der Oberfläche – gilt sofort",
+        ["ui-theme-system"] = "Systemstandard",
+        ["ui-theme-light"] = "Hell",
+        ["ui-theme-dark"] = "Dunkel",
 
         // Sprache wechseln
         ["ui-language-title"] = "Sprache ändern",
@@ -204,6 +208,10 @@ public static partial class Localizer
         ["ui-nav-admin-restart"] = "Restart as admin",
         ["ui-nav-admin-restart-tip"] = "Restart as administrator – required to convert to ISO. The current selection is kept.",
         ["ui-nav-language-tip"] = "Display language",
+        ["ui-nav-theme-tip"] = "Color scheme – applies immediately",
+        ["ui-theme-system"] = "System default",
+        ["ui-theme-light"] = "Light",
+        ["ui-theme-dark"] = "Dark",
 
         // Change language
         ["ui-language-title"] = "Change language",

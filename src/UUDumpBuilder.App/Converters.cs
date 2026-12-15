@@ -50,24 +50,6 @@ public sealed class StepStateToSymbolConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
-public sealed class StepStateToBrushConverter : IValueConverter
-{
-    private static readonly Brush Pending = LogLevelToBrushConverter.Freeze(0x80, 0x86, 0x8E);
-    private static readonly Brush Running = LogLevelToBrushConverter.Freeze(0x4C, 0xC2, 0xFF);
-    private static readonly Brush Done = LogLevelToBrushConverter.Freeze(0x6C, 0xCB, 0x5F);
-    private static readonly Brush Failed = LogLevelToBrushConverter.Freeze(0xFF, 0x6B, 0x6B);
-
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
-    {
-        StepState.Running => Running,
-        StepState.Completed => Done,
-        StepState.Failed or StepState.Canceled => Failed,
-        _ => Pending,
-    };
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
-}
-
 public sealed class BoolToVisibilityConverter : IValueConverter
 {
     public bool Invert { get; set; }

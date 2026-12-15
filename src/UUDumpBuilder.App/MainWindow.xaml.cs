@@ -16,6 +16,11 @@ public partial class MainWindow : FluentWindow
             Title += " (Administrator)";
         }
 
-        Loaded += async (_, _) => await vm.RestorePendingAsync();
+        Loaded += async (_, _) =>
+        {
+            // Bei „Systemstandard“ jetzt auch auf Wechsel in Windows hören (braucht das geladene Fenster).
+            Services.AppTheme.Apply(vm.UiTheme, this);
+            await vm.RestorePendingAsync();
+        };
     }
 }

@@ -30,6 +30,12 @@ You can switch at the bottom of the navigation (globe); the choice is saved in `
 and takes effect after a restart, which the app offers right away – the current selection is kept.
 Admin restart and builds in Windows Sandbox keep the language (start argument `--lang de|en`).
 
+## Color scheme
+
+Above the language, also at the bottom of the navigation, you can choose the color scheme: **System default** (follows the
+Windows setting, including later changes), **Light** or **Dark**. The change applies immediately and is saved in
+`settings.json` as well. The live log keeps its dark console look in every scheme.
+
 ## Screenshots
 
 The screenshots show the German user interface.

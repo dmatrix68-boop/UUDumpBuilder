@@ -110,7 +110,7 @@
                                     </Grid.RowDefinitions>
                                     <ui:SymbolIcon Grid.RowSpan="2" Margin="0,0,10,0" FontSize="20" VerticalAlignment="Top"
                                                    Symbol="{Binding State, Converter={StaticResource StepStateToSymbol}}"
-                                                   Foreground="{Binding State, Converter={StaticResource StepStateToBrush}}" />
+                                                   Style="{StaticResource StepStateIcon}" />
                                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -135,7 +135,7 @@
                                                     </Grid.RowDefinitions>
                                                     <ui:SymbolIcon Margin="0,0,8,0" FontSize="14" VerticalAlignment="Center"
                                                                    Symbol="{Binding State, Converter={StaticResource StepStateToSymbol}}"
-                                                                   Foreground="{Binding State, Converter={StaticResource StepStateToBrush}}" />
+                                                                   Style="{StaticResource StepStateIcon}" />
                                                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
                                                                ToolTip="{Binding Title}" VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11" Margin="8,0,0,0"
@@ -178,6 +178,7 @@
                         </StackPanel>
                     </Grid>
 
+                    <!-- Livelog bleibt in jedem Farbschema dunkel (Konsolen-Optik, Farben der Log-Stufen darauf abgestimmt) -->
                     <Border CornerRadius="6" Background="#FF101216" Padding="4">
                         <ListBox x:Name="LogList" ItemsSource="{Binding LogView}"
                                  Background="Transparent" BorderThickness="0"

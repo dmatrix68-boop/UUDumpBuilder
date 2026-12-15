@@ -5,7 +5,7 @@ using UUDumpBuilder.Core.Text;
 namespace UUDumpBuilder.App.Services;
 
 /// <summary>
-/// Einstellungen der Oberfläche in %LOCALAPPDATA%\UUDumpBuilder\settings.json (derzeit nur die Sprache).
+/// Einstellungen der Oberfläche in %LOCALAPPDATA%\UUDumpBuilder\settings.json (Sprache und Farbschema).
 /// </summary>
 public sealed record UiSettings
 {
@@ -17,6 +17,9 @@ public sealed record UiSettings
 
     /// <summary>„de“ oder „en“; null = Sprache des Systems.</summary>
     public string? Language { get; init; }
+
+    /// <summary>„system“, „light“ oder „dark“ (siehe <see cref="AppTheme"/>); null = Systemstandard.</summary>
+    public string? Theme { get; init; }
 
     public static UiSettings Load()
     {
@@ -39,7 +42,7 @@ public sealed record UiSettings
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Nicht kritisch: dann gilt beim nächsten Start wieder die Sprache des Systems.
+            // Nicht kritisch: dann gelten beim nächsten Start wieder Sprache und Farbschema des Systems.
         }
     }
 
