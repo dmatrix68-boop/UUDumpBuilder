@@ -30,6 +30,12 @@ Umschalten lässt sich unten in der Navigation (Weltkugel); die Wahl wird in `%L
 gespeichert und gilt nach einem Neustart, den die App direkt anbietet – die aktuelle Auswahl bleibt erhalten.
 Admin-Neustart und Build in der Windows-Sandbox übernehmen die Sprache (Startargument `--lang de|en`).
 
+## Farbschema
+
+Über der Sprache, ebenfalls unten in der Navigation, lässt sich das Farbschema wählen: **Systemstandard** (folgt der
+Windows-Einstellung, auch bei späteren Wechseln), **Hell** oder **Dunkel**. Der Wechsel gilt sofort und wird ebenfalls
+in `settings.json` gespeichert. Der Livelog behält in jedem Schema seine dunkle Konsolen-Optik.
+
 ## Screenshots
 
 Die Screenshots zeigen die deutsche Oberfläche.

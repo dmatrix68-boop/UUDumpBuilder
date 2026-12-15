@@ -44,6 +44,13 @@
                               SelectedValuePath="Code" DisplayMemberPath="Name" />
                 </DockPanel>
 
+                <!-- Farbschema: Systemstandard, Hell oder Dunkel – gilt sofort -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,0,0,6" ToolTip="{l:Loc Key=ui-nav-theme-tip}">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="DarkTheme24" Margin="12,0,8,0" VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{Binding Themes}" SelectedValue="{Binding UiTheme}"
+                              SelectedValuePath="Code" DisplayMemberPath="Name" />
+                </DockPanel>
+
                 <!-- Adminstatus: ohne Rechte ein Neustart-Button, mit Rechten ein Hinweis -->
                 <ui:Button DockPanel.Dock="Bottom" Margin="0,0,0,6"
                            Command="{Binding RestartAsAdminCommand}"
@@ -56,7 +63,7 @@
                         Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibility}}"
                         ToolTip="{l:Loc Key=ui-nav-admin-tip}">
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="ShieldCheckmark24" Foreground="#FF6CCB5F" Margin="0,0,8,0" />
+                        <ui:SymbolIcon Symbol="ShieldCheckmark24" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Margin="0,0,8,0" />
                         <TextBlock Text="{l:Loc Key=ui-nav-admin}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>

@@ -16,6 +16,9 @@ public partial class App : Application
         // Sprache vor dem ersten Fenster setzen: die Texte in XAML ({l:Loc …}) werden beim Laden gelesen.
         UiSettings.ApplyLanguage(e.Args);
 
+        // Farbschema vor dem ersten Fenster anwenden, damit es nicht erst dunkel erscheint und dann umschaltet.
+        AppTheme.Apply(UiSettings.Load().Theme);
+
         // Unbehandelte Fehler protokollieren statt die App still zu beenden.
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) => WriteCrash("AppDomain", args.ExceptionObject as Exception);
