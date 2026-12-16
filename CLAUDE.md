@@ -42,4 +42,5 @@ mit `net8.0-windows`, `EnableWindowsTargeting=true`, `System.Management` 8.0.0 u
 Die WPF-Oberfläche baut nur unter Windows.
 
 Die Version steht nirgends fest im Code: Ohne `-p:Version` liest `Directory.Build.targets` den letzten Git-Tag `vX.Y.Z`.
-Ein neues Release ist ein neuer Tag. Release-Pakete baut `tools/build-release.ps1`.
+Ein neues Release ist ein neuer Tag. Release-Pakete baut `tools/build-release.ps1` nach `dist\` im Repo-Root
+(von Git ignoriert) – lokal, im CI-Job `dist` (Artefakt `UUDumpBuilder-dist`) und in `release.yml`.

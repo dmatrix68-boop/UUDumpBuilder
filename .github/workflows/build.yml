@@ -40,3 +40,26 @@ jobs:
         with:
           name: uudumpbuilder-win-x64
           path: artifacts/uudumpbuilder
+
+  dist:
+    # Release-Pakete bei jedem Push und Pull Request – dasselbe Skript wie lokal und im Release
+    # (tools/build-release.ps1, Vorlage: ExplorerTabUtility). Die Unit-Tests laufen im Job build.
+    # Ergebnis: dist/ mit den ZIPs und SHA256SUMS.txt, als Artefakt am Lauf.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # mit Tags: Version und Dateinamen kommen aus dem letzten Tag vX.Y.Z
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and package
+        shell: pwsh
+        run: ./tools/build-release.ps1 -SkipTests
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: UUDumpBuilder-dist
+          path: dist

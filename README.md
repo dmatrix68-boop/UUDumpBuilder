@@ -93,7 +93,7 @@ dotnet test UUDumpBuilder.slnx
 dotnet run --project src/UUDumpBuilder.App
 ```
 
-Build the release packages locally as on GitHub (version from the latest Git tag `vX.Y.Z`, output in `artifacts\release\dist`):
+Build the release packages locally as on GitHub (version from the latest Git tag `vX.Y.Z`, output in the `dist` folder in the repository root, ignored by Git). CI builds the same packages on every push and pull request and attaches `dist` to the run as the artifact `UUDumpBuilder-dist`:
 
 ```powershell
 pwsh tools\build-release.ps1 -SkipGuiTest
