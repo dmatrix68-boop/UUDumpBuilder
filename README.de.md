@@ -93,7 +93,7 @@ dotnet test UUDumpBuilder.slnx
 dotnet run --project src/UUDumpBuilder.App
 ```
 
-Release-Pakete wie auf GitHub lokal bauen (Version aus dem letzten Git-Tag `vX.Y.Z`, Ergebnis in `artifacts\release\dist`):
+Release-Pakete wie auf GitHub lokal bauen (Version aus dem letzten Git-Tag `vX.Y.Z`, Ergebnis im Ordner `dist` im Repo-Root, von Git ignoriert). Die CI baut dieselben Pakete bei jedem Push und Pull Request und hängt `dist` als Artefakt `UUDumpBuilder-dist` an den Lauf:
 
 ```powershell
 pwsh tools\build-release.ps1 -SkipGuiTest
